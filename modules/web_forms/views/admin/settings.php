@@ -7,6 +7,13 @@ init_head();
 
     <div class="row">
         <div class="col-md-7">
+            <?php if ($mail_protocol !== 'smtp') { ?>
+            <div class="alert alert-danger">
+                <b><i class="fa-solid fa-triangle-exclamation"></i> Alerts are probably not reaching anyone.</b>
+                The CRM sends mail with PHP <code>mail()</code>, not SMTP. That only hands the message to this server's local mail queue and always reports "sent" — the server itself is not set up to deliver it, so alerts show <i>Alert sent</i> but never arrive.
+                Fix: <a href="<?php echo admin_url('settings?group=email'); ?>">Setup → Settings → Email</a> → choose <b>SMTP</b> and enter the mailbox details (Hostinger: <code>smtp.hostinger.com</code>, port <code>465</code>, encryption <code>SSL</code>, username + password of <b><?php echo html_escape($smtp_email ?: 'the sender mailbox'); ?></b>). Then press <b>Send test alert</b> below.
+            </div>
+            <?php } ?>
             <?php echo form_open(admin_url('web_forms/settings')); ?>
             <div class="wf-card">
                 <div class="wf-card-head"><h4><i class="fa-regular fa-bell"></i> Alerts</h4></div>

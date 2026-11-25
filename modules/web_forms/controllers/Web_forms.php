@@ -242,6 +242,7 @@ class Web_forms extends AdminController
             'log_ok'     => $path !== '' && is_file($path) && is_readable($path),
             'last_sync'  => (string) get_option('web_forms_log_last_sync'),
             'smtp_email' => (string) get_option('smtp_email'),
+            'mail_protocol' => strtolower((string) get_option('email_protocol')),
             'site'       => $site,
         ]);
     }
@@ -261,7 +262,12 @@ class Web_forms extends AdminController
             ['key' => 'message', 'label' => 'Message', 'value' => 'This is a test alert from Web Forms. If you can read it, alerts are working.'],
         ];
         [$ok, $err] = web_forms_send_email(web_forms_alert_recipients(), 'Web Forms test alert', web_forms_alert_html($fake, $fields));
-        set_alert($ok ? 'success' : 'danger', $ok ? 'Test alert sent to ' . implode(', ', web_forms_alert_recipients()) . '.' : 'Test alert failed: ' . $err);
+        $smtp = strtolower((string) get_option('email_protocol')) === 'smtp';
+        set_alert($ok ? ($smtp ? 'success' : 'warning') : 'danger', $ok
+            ? ($smtp
+                ? 'Test alert sent to ' . implode(', ', web_forms_alert_recipients()) . ' through SMTP.'
+                : 'Handed to PHP mail() only — the server queued it but delivery is NOT confirmed. Switch Setup → Settings → Email to SMTP.')
+            : 'Test alert failed: ' . $err);
         redirect(admin_url('web_forms/settings'));
     }
 
