@@ -63,8 +63,14 @@ init_head();
                         <button type="button" class="btn btn-default btn-xs" onclick="var k=document.getElementById('wf-key');k.classList.toggle('wf-secret')">Show</button>
                         <button type="button" class="btn btn-default btn-xs" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('wf-key').textContent);this.textContent='Copied'">Copy</button>
                     </div>
-                    <p class="help-block mtop10">Website side: save these two values in <code>clientcarex-crm.php</code> in the folder above <code>public_html</code> (or <code>homepage/storage/crm.php</code>) — see <code>storage/crm.example.php</code> in the website code.</p>
-                    <?php echo form_open(admin_url('web_forms/settings'), ['onsubmit' => "return confirm('Generate a new key? The website will be refused until its config is updated.')"]); ?>
+                    <p class="help-block mtop10">
+                        <?php if ($site['ok']) { ?>
+                            <span class="text-success"><i class="fa-solid fa-check"></i> Connected automatically</span> — the CRM keeps the website's copy of this key in <code><?php echo html_escape($site['path']); ?></code>. Nothing to set up.
+                        <?php } else { ?>
+                            <span class="text-warning"><i class="fa-solid fa-triangle-exclamation"></i> <?php echo html_escape($site['error']); ?></span>
+                        <?php } ?>
+                    </p>
+                    <?php echo form_open(admin_url('web_forms/settings'), ['onsubmit' => "return confirm('Generate a new key? The website connection file is updated automatically.')"]); ?>
                         <input type="hidden" name="regenerate_key" value="1">
                         <button class="btn btn-default btn-sm"><i class="fa-solid fa-key"></i> Generate new key</button>
                     <?php echo form_close(); ?>

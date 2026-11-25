@@ -318,3 +318,79 @@ function web_forms_send_email(array $to, $subject, $html, $reply_to = '')
         return [false, mb_substr($e->getMessage(), 0, 1000)];
     }
 }
+
+/* ═══════════════════════ Website connection file ════════════════════ */
+
+/**
+ * Where the website looks for its CRM connection (first one found wins —
+ * same order as crm_config() in the website's app/enquiry.php):
+ *   1. clientcarex-crm.php in the folder ABOVE the web root (not web-reachable)
+ *   2. homepage/storage/crm.php (blocked from the web by .htaccess)
+ */
+function web_forms_site_config_paths()
+{
+    $root = rtrim(FCPATH, '/\\');
+
+    return [
+        dirname($root) . '/clientcarex-crm.php',
+        $root . '/homepage/storage/crm.php',
+    ];
+}
+
+/**
+ * Write (or refresh) the website's connection file so nobody has to copy the
+ * key by hand. The CRM and the website share one server, so the CRM just puts
+ * the file where the website reads it. Rewritten only when missing or stale.
+ *
+ * @return array{ok: bool, path: string, error: string}
+ */
+function web_forms_write_site_config($force = false)
+{
+    if (web_forms_is_tenant()) {
+        return ['ok' => false, 'path' => '', 'error' => 'Master account only.'];
+    }
+    $key = (string) get_option('web_forms_api_key');
+    if ($key === '') {
+        return ['ok' => false, 'path' => '', 'error' => 'No key yet.'];
+    }
+
+    $body = "<?php\n"
+        . "// Written automatically by the CRM (Web Forms module). Do not edit:\n"
+        . "// it is regenerated whenever the key changes in Web Forms → Settings.\n"
+        . 'return ' . var_export([
+            'url'       => site_url('web_forms/capture'),
+            'key'       => $key,
+            'site_mail' => 'fallback',
+            'timeout'   => 8,
+        ], true) . ";\n";
+
+    $paths = web_forms_site_config_paths();
+
+    // The website takes the FIRST file that exists, so keep that one current.
+    foreach ($paths as $path) {
+        if (is_file($path)) {
+            if (!$force && @file_get_contents($path) === $body) {
+                return ['ok' => true, 'path' => $path, 'error' => ''];
+            }
+            if (@file_put_contents($path, $body, LOCK_EX) !== false) {
+                @chmod($path, 0600);
+
+                return ['ok' => true, 'path' => $path, 'error' => ''];
+            }
+
+            return ['ok' => false, 'path' => $path, 'error' => 'Cannot write ' . $path];
+        }
+    }
+
+    // None exists yet: create the first one we are allowed to.
+    foreach ($paths as $path) {
+        $dir = dirname($path);
+        if (is_dir($dir) && is_writable($dir) && @file_put_contents($path, $body, LOCK_EX) !== false) {
+            @chmod($path, 0600);
+
+            return ['ok' => true, 'path' => $path, 'error' => ''];
+        }
+    }
+
+    return ['ok' => false, 'path' => '', 'error' => 'No writable location for the website connection file (' . implode(' or ', $paths) . ').'];
+}

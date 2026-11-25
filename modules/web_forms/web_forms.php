@@ -92,6 +92,11 @@ function web_forms_module_init_menu_items()
     }
     web_forms_maybe_upgrade_schema();
 
+    // Self-heal the website's connection file (a read + compare when current).
+    if (is_admin()) {
+        web_forms_write_site_config();
+    }
+
     if (!web_forms_can('view')) {
         return;
     }
@@ -146,6 +151,7 @@ function web_forms_cron()
         if (!$CI->db->table_exists(db_prefix() . 'web_forms_submissions')) {
             return;
         }
+        web_forms_write_site_config();
         $CI->load->model('web_forms/web_forms_model');
         if (get_option('web_forms_log_sync') === '1') {
             $CI->web_forms_model->import_log();

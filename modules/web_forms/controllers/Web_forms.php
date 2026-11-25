@@ -198,7 +198,10 @@ class Web_forms extends AdminController
         if ($this->input->post()) {
             if ($this->input->post('regenerate_key')) {
                 update_option('web_forms_api_key', bin2hex(random_bytes(20)));
-                set_alert('warning', 'New key generated — update the website config with it, or submissions will be refused.');
+                $w = web_forms_write_site_config(true);
+                set_alert($w['ok'] ? 'success' : 'warning', $w['ok']
+                    ? 'New key generated and the website connection file updated.'
+                    : 'New key generated, but the website file could not be updated: ' . $w['error']);
                 redirect(admin_url('web_forms/settings'));
             }
 
@@ -226,6 +229,7 @@ class Web_forms extends AdminController
             redirect(admin_url('web_forms/settings'));
         }
 
+        $site = web_forms_write_site_config();
         $path = (string) get_option('web_forms_log_path');
         $this->load->view('admin/settings', [
             'title'      => _l('web_forms') . ' — Settings',
@@ -238,6 +242,7 @@ class Web_forms extends AdminController
             'log_ok'     => $path !== '' && is_file($path) && is_readable($path),
             'last_sync'  => (string) get_option('web_forms_log_last_sync'),
             'smtp_email' => (string) get_option('smtp_email'),
+            'site'       => $site,
         ]);
     }
 

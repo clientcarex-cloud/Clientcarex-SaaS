@@ -56,7 +56,8 @@ $CI->db->query("CREATE TABLE IF NOT EXISTS `{$p}web_forms_submissions` (
 
 $defaults = [
     'web_forms_api_key'      => bin2hex(random_bytes(20)),
-    'web_forms_alert_emails' => (string) get_option('smtp_email'),
+    // The addresses the website's own enquiry mail has always gone to.
+    'web_forms_alert_emails' => 'care@clientcarex.com, digicarelynx@gmail.com',
     'web_forms_notify_staff' => '1',
     // The marketing site lives in /homepage of the master install.
     'web_forms_log_path'     => rtrim(FCPATH, '/\\') . '/homepage/storage/enquiries.log',
@@ -68,4 +69,9 @@ foreach ($defaults as $name => $value) {
     // add_option() never overwrites an existing value. autoload=0: these are
     // read rarely, and the offset must never be served from the request cache.
     add_option($name, $value, 0);
+}
+
+// Hand the website its connection file (url + key) — no manual step.
+if (function_exists('web_forms_write_site_config')) {
+    web_forms_write_site_config();
 }

@@ -480,3 +480,38 @@ function pm_receipt_datetime($payment)
 
     return $time !== '' ? _dt(substr($date, 0, 10) . ' ' . $time) : _d($date);
 }
+
+/*
+ * Web Forms — switch the module on by itself on the MASTER account, once.
+ *
+ * Deploying the code is all that is needed: the first admin page load (or
+ * cron run) on the master activates modules/web_forms, which creates its
+ * table and writes the website's key file. A one-time flag means a later,
+ * deliberate deactivation in Setup → Modules is respected. Tenants never
+ * get it (the module itself is master-only as well).
+ */
+hooks()->add_action('admin_init', 'ccx_web_forms_auto_activate', 1);
+hooks()->add_action('before_cron_run', 'ccx_web_forms_auto_activate', 1);
+
+function ccx_web_forms_auto_activate()
+{
+    if (function_exists('perfex_saas_is_tenant') && perfex_saas_is_tenant()) {
+        return;
+    }
+    if (get_option('ccx_web_forms_auto_activated') === '1') {
+        return;
+    }
+
+    try {
+        $CI = &get_instance();
+        if (!isset($CI->app_modules) || !$CI->app_modules->get('web_forms')) {
+            return; // module files not deployed yet
+        }
+        if (!$CI->app_modules->is_active('web_forms')) {
+            $CI->app_modules->activate('web_forms');
+        }
+        update_option('ccx_web_forms_auto_activated', '1');
+    } catch (Throwable $e) {
+        log_activity('Web Forms auto-activation failed: ' . $e->getMessage());
+    }
+}
