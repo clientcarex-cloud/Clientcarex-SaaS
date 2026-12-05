@@ -54,6 +54,16 @@ function meta_capi_default_options()
         'meta_capi_last_import'        => '',
         'meta_capi_last_import_msg'    => '',
         'meta_capi_last_cron'          => '',
+        // Connect with Facebook (platform app, see meta_capi_hub_helper.php)
+        'meta_capi_auth_mode'          => 'manual',
+        'meta_capi_fb_name'            => '',
+        'meta_capi_fb_type'            => '',
+        'meta_capi_fb_scopes'          => '',
+        'meta_capi_fb_expires'         => '',
+        'meta_capi_fb_connected_at'    => '',
+        'meta_capi_fb_assets'          => '',
+        'meta_capi_page_name'          => '',
+        'meta_capi_page_subscribed'    => '0',
         'meta_capi_log_retention_days' => '90',
         'meta_capi_http_timeout'       => '20',
     ];
@@ -91,6 +101,32 @@ function meta_capi_set($name, $value)
         // add_option() only inserts when the row is missing, so this is safe.
         add_option($name, $value, 0);
     }
+
+    // get_option() serves autoloaded options from a per-request cache that
+    // update_option() never refreshes. Remember what we wrote, so the rest of
+    // this request (e.g. "connect, then subscribe the Page") reads it back.
+    $written = &meta_capi_written();
+    $written[$name] = (string) $value;
+}
+
+function &meta_capi_written()
+{
+    static $written = [];
+
+    return $written;
+}
+
+/** get_option filter: our own writes in this request win over the stale cache. */
+function meta_capi_option_filter($value, $name)
+{
+    if (strncmp((string) $name, 'meta_capi_', 10) === 0) {
+        $written = &meta_capi_written();
+        if (array_key_exists($name, $written)) {
+            return $written[$name];
+        }
+    }
+
+    return $value;
 }
 
 /* ═══════════════════════════ Secret storage ═══════════════════════════ */

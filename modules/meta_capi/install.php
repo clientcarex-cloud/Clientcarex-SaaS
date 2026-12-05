@@ -13,6 +13,14 @@ meta_capi_ensure_schema();
 foreach (meta_capi_default_options() as $meta_capi_option => $meta_capi_value) {
     // Secrets and bookkeeping are read in the same request they are written,
     // so they skip the autoload cache.
-    $meta_capi_autoload = in_array($meta_capi_option, ['meta_capi_access_token', 'meta_capi_page_token', 'meta_capi_last_cron', 'meta_capi_last_import', 'meta_capi_last_import_msg'], true) ? 0 : 1;
+    $meta_capi_autoload = in_array($meta_capi_option, ['meta_capi_access_token', 'meta_capi_page_token', 'meta_capi_last_cron', 'meta_capi_last_import', 'meta_capi_last_import_msg', 'meta_capi_fb_assets'], true) ? 0 : 1;
     add_option($meta_capi_option, $meta_capi_value, $meta_capi_autoload);
+}
+
+// The platform app is configured once, on the master instance only.
+if (meta_capi_is_master()) {
+    meta_capi_hub_ensure_schema();
+    foreach (meta_capi_hub_option_keys() as $meta_capi_option) {
+        add_option($meta_capi_option, '', 0);
+    }
 }

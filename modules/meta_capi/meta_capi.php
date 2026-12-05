@@ -5,14 +5,17 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: Meta Conversions (CAPI for CRM)
 Description: Connects the CRM to Meta's Conversions API. Imports Instant-Form leads from your Facebook Page with their Meta lead ID, and reports every lead stage (Lead, Qualified, Converted, Lost…) back to Meta so lead ads can optimise for quality leads instead of form fills.
-Version: 1.0.0
+Version: 1.1.0
 Requires at least: 2.3.*
 */
 
 define('META_CAPI_MODULE_NAME', 'meta_capi');
-define('META_CAPI_MODULE_VERSION', '1.0.0');
+define('META_CAPI_MODULE_VERSION', '1.1.0');
 
 require_once __DIR__ . '/helpers/meta_capi_helper.php';
+require_once __DIR__ . '/helpers/meta_capi_hub_helper.php';
+
+hooks()->add_filter('get_option', 'meta_capi_option_filter', 10, 2);
 
 register_language_files(META_CAPI_MODULE_NAME, [META_CAPI_MODULE_NAME]);
 

@@ -515,18 +515,33 @@ class Meta_capi_model extends App_Model
             return ['ok' => false, 'message' => 'Enter the Dataset ID and access token first.'];
         }
 
-        $graph = $this->graph();
-        $res   = $graph->dataset(meta_capi_opt('meta_capi_dataset_id'), meta_capi_token());
-        if (!$res['ok']) {
+        $graph   = $this->graph();
+        $dataset = meta_capi_opt('meta_capi_dataset_id');
+        $res     = $graph->dataset($dataset, meta_capi_token());
+
+        // A token generated in Events Manager may only *send* events: reading the
+        // dataset answers "(#100) Missing Permission" / #200 / #10. That is fine
+        // for this integration, so prove the token by sending a test event.
+        $read_denied = !$res['ok'] && in_array($res['error_code'], [10, 100, 200], true) && stripos($res['error'], 'permission') !== false;
+
+        if (!$res['ok'] && !$read_denied) {
             meta_capi_log('test', 'Connection test failed: ' . $res['error'], 'error');
 
             return ['ok' => false, 'message' => 'Meta refused the dataset/token: ' . $res['error']];
         }
 
-        $name    = $res['data']['name'] ?? $res['data']['id'];
-        $message = 'Connected to dataset "' . $name . '".';
+        $message = $res['ok']
+            ? 'Connected to dataset "' . ($res['data']['name'] ?? $res['data']['id']) . '".'
+            : 'Token accepted for dataset ' . $dataset . ' (it can send events but not read dataset details, which is normal for an Events Manager token).';
 
-        $code = trim(meta_capi_opt('meta_capi_test_event_code'));
+        $code     = trim(meta_capi_opt('meta_capi_test_event_code'));
+        $own_code = $code !== '';
+        if (!$own_code && $read_denied) {
+            // Marked as a test event: shown under Test events only, never used
+            // for attribution or optimisation.
+            $code = 'TEST' . random_int(10000, 99999);
+        }
+
         if ($code !== '') {
             $event = [
                 'event_name'    => meta_capi_opt('meta_capi_created_event') ?: 'Lead',
@@ -536,13 +551,21 @@ class Meta_capi_model extends App_Model
                 'user_data'     => ['lead_id' => 100000000000000 + random_int(1, 899999999999999), 'em' => [meta_capi_hash('test@example.com')]],
                 'custom_data'   => ['event_source' => 'crm', 'lead_event_source' => meta_capi_crm_name()],
             ];
-            $send = $graph->send_events(meta_capi_opt('meta_capi_dataset_id'), meta_capi_token(), [$event], $code);
+            $send = $graph->send_events($dataset, meta_capi_token(), [$event], $code);
             if (!$send['ok']) {
                 meta_capi_log('test', 'Test event failed: ' . $send['error'], 'error');
 
-                return ['ok' => false, 'message' => $message . ' But the test event was rejected: ' . $send['error']];
+                return ['ok' => false, 'message' => 'The test event was rejected: ' . $send['error']];
             }
-            $message .= ' A test event was sent — check Events Manager → Test events (code ' . $code . ').';
+            $received = (int) ($send['data']['events_received'] ?? 0);
+            if ($read_denied) {
+                $message = 'Connected: Meta accepted a test event for dataset ' . $dataset . ' (events received: ' . $received . ').';
+            } else {
+                $message .= ' A test event was accepted (events received: ' . $received . ').';
+            }
+            $message .= $own_code
+                ? ' Check Events Manager → Test events (code ' . $code . ').'
+                : ' It was marked as a test event, so it does not count toward your ads.';
         }
 
         meta_capi_log('test', $message);
@@ -751,6 +774,8 @@ class Meta_capi_model extends App_Model
         $created = $linked = $errors = 0;
         $last_error = '';
 
+        $lock = $this->lock(30);
+        try {
         foreach ($this->db->where('active', 1)->get($this->p . 'meta_capi_forms')->result() as $form) {
             $cursor = max((int) $form->cursor_time, $floor);
             $res    = $graph->leads($form->form_id, $page['token'], $cursor);
@@ -790,6 +815,9 @@ class Meta_capi_model extends App_Model
                 $last_error = $res['error'];
             }
             $this->db->where('form_id', $form->form_id)->update($this->p . 'meta_capi_forms', $update);
+        }
+        } finally {
+            $this->unlock($lock);
         }
 
         $parts = [];
@@ -1048,5 +1076,276 @@ class Meta_capi_model extends App_Model
             ->group_end()->limit(1)->get($this->p . 'countries')->row();
 
         return $row ? (int) $row->country_id : 0;
+    }
+
+    /* ═════════════════════ Import lock (webhook vs. cron) ════════════════ */
+
+    /**
+     * The webhook and the scheduled poll can see the same new lead at the same
+     * moment; a named MySQL lock per CRM keeps them from both creating it.
+     */
+    private function lock($wait = 15)
+    {
+        $name = 'mcx_import_' . substr(md5($this->db->database . '|' . $this->p), 0, 16);
+        $row  = $this->db->query('SELECT GET_LOCK(' . $this->db->escape($name) . ', ' . (int) $wait . ') AS l')->row();
+
+        return $row && (int) $row->l === 1 ? $name : '';
+    }
+
+    private function unlock($name)
+    {
+        if ($name !== '') {
+            $this->db->query('SELECT RELEASE_LOCK(' . $this->db->escape($name) . ')');
+        }
+    }
+
+    /* ═════════════════════ Webhook: one lead by its ID ═══════════════════ */
+
+    public function import_by_leadgen_id($leadgen_id, $form_id = '')
+    {
+        $leadgen_id = meta_capi_clean_lead_id($leadgen_id);
+        if ($leadgen_id === '') {
+            return ['ok' => false, 'message' => 'Invalid lead ID.'];
+        }
+        if ($this->lead_by_meta_id($leadgen_id)) {
+            return ['ok' => true, 'message' => 'Already in the CRM.', 'outcome' => 'known'];
+        }
+
+        $page = $this->resolve_page_token();
+        if (!$page['ok']) {
+            meta_capi_log('import', 'Webhook lead ' . $leadgen_id . ': could not open the Page: ' . $page['error'], 'error');
+
+            return ['ok' => false, 'message' => 'Could not open the Page: ' . $page['error']];
+        }
+
+        $res = $this->graph()->lead($leadgen_id, $page['token']);
+        if (!$res['ok']) {
+            meta_capi_log('import', 'Webhook lead ' . $leadgen_id . ': Meta refused to return it: ' . $res['error'], 'error');
+
+            return ['ok' => false, 'message' => 'Meta refused to return the lead: ' . $res['error']];
+        }
+        $item    = $res['data'];
+        $form_id = (string) ($item['form_id'] ?? $form_id);
+        $form    = $form_id !== '' ? $this->db->where('form_id', $form_id)->get($this->p . 'meta_capi_forms')->row() : null;
+
+        if (!$form && $form_id !== '') {
+            $info = $this->graph()->form($form_id, $page['token']);
+            $this->db->insert($this->p . 'meta_capi_forms', [
+                'form_id'     => $form_id,
+                'page_id'     => $page['page_id'],
+                'name'        => mb_substr((string) ($info['data']['name'] ?? $form_id), 0, 191),
+                'meta_status' => (string) ($info['data']['status'] ?? ''),
+                'active'      => 1,
+            ]);
+            $form = $this->db->where('form_id', $form_id)->get($this->p . 'meta_capi_forms')->row();
+        }
+        if (!$form) {
+            $form = (object) ['form_id' => $form_id, 'page_id' => $page['page_id'], 'name' => 'Instant form', 'active' => 1, 'imported' => 0];
+        }
+        if (empty($form->active)) {
+            return ['ok' => true, 'message' => 'Form "' . $form->name . '" is switched off for import; ignored.', 'outcome' => 'skipped'];
+        }
+
+        $lock = $this->lock();
+        try {
+            $outcome = $this->import_one($item, $form);
+        } finally {
+            $this->unlock($lock);
+        }
+
+        if ($outcome === 'created' && $form_id !== '') {
+            $this->db->set('imported', 'imported + 1', false)->where('form_id', $form_id)->update($this->p . 'meta_capi_forms');
+        }
+        $labels  = ['created' => 'New lead created', 'linked' => 'Matched to an existing lead', 'known' => 'Already in the CRM', 'error' => 'Could not save the lead'];
+        $message = ($labels[$outcome] ?? $outcome) . ' (Meta lead ' . $leadgen_id . ', form "' . $form->name . '").';
+        if ($outcome !== 'known') {
+            meta_capi_log('import', 'Instant: ' . $message, $outcome === 'error' ? 'error' : 'info');
+        }
+
+        return ['ok' => $outcome !== 'error', 'message' => $message, 'outcome' => $outcome];
+    }
+
+    /* ═════════════════════ Connect with Facebook ═════════════════════════ */
+
+    /**
+     * Finish the login: exchange the code, keep the token, list what the
+     * business granted. Returns ['ok', 'message'].
+     */
+    public function fb_finish($code)
+    {
+        $cfg   = meta_capi_hub_config();
+        $graph = $this->graph();
+
+        $res = $graph->exchange_code($cfg['app_id'], $cfg['secret'], meta_capi_hub_url('oauth'), $code);
+        if (!$res['ok'] || empty($res['data']['access_token'])) {
+            return ['ok' => false, 'message' => 'Facebook did not issue a token: ' . ($res['error'] ?: 'no token in the answer')];
+        }
+        $token   = (string) $res['data']['access_token'];
+        $expires = (int) ($res['data']['expires_in'] ?? 0);
+
+        // A business-integration system-user token does not expire. If the
+        // login configuration hands out a user token instead, stretch it.
+        if ($expires > 0 && $expires < 7 * 86400) {
+            $long = $graph->long_lived($cfg['app_id'], $cfg['secret'], $token);
+            if ($long['ok'] && !empty($long['data']['access_token'])) {
+                $token   = (string) $long['data']['access_token'];
+                $expires = (int) ($long['data']['expires_in'] ?? 0);
+            }
+        }
+
+        $info = $graph->debug_token($cfg['app_id'], $cfg['secret'], $token);
+        $data = $info['ok'] ? (array) ($info['data']['data'] ?? []) : [];
+        $me   = $graph->me($token);
+
+        meta_capi_set('meta_capi_access_token', meta_capi_encrypt($token));
+        meta_capi_set('meta_capi_page_token', ''); // one token for both jobs
+        meta_capi_set('meta_capi_auth_mode', 'facebook');
+        meta_capi_set('meta_capi_fb_name', mb_substr((string) ($me['data']['name'] ?? ''), 0, 191));
+        meta_capi_set('meta_capi_fb_type', (string) ($data['type'] ?? ''));
+        meta_capi_set('meta_capi_fb_scopes', implode(',', (array) ($data['scopes'] ?? [])));
+        meta_capi_set('meta_capi_fb_expires', $expires > 0 ? date('Y-m-d H:i:s', time() + $expires) : '');
+        meta_capi_set('meta_capi_fb_connected_at', date('Y-m-d H:i:s'));
+
+        $assets = $this->fb_discover($token, (array) ($data['granular_scopes'] ?? []));
+        $msg    = 'Connected to Facebook' . ($me['ok'] ? ' as ' . ($me['data']['name'] ?? '') : '') . ': '
+            . count($assets['pages']) . ' Page(s), ' . count($assets['datasets']) . ' dataset(s) available.';
+        meta_capi_log('connect', $msg);
+
+        return ['ok' => true, 'message' => $msg, 'assets' => $assets];
+    }
+
+    /** Pages and datasets the token can use; saved for the picker. */
+    public function fb_discover($token = null, array $granular = [])
+    {
+        $token = $token ?? meta_capi_token();
+        $graph = $this->graph();
+        $pages = $datasets = [];
+
+        $res = $graph->pages($token);
+        foreach ($res['items'] as $page) {
+            $pages[(string) $page['id']] = (string) ($page['name'] ?? $page['id']);
+        }
+
+        $res = $graph->ad_accounts($token);
+        foreach ($res['items'] as $account) {
+            foreach ((array) ($account['adspixels']['data'] ?? []) as $pixel) {
+                $datasets[(string) $pixel['id']] = (string) ($pixel['name'] ?? $pixel['id']);
+            }
+        }
+
+        // Granted assets the listings missed (e.g. a Page without a role edge).
+        foreach ($granular as $scope) {
+            if (in_array($scope['scope'] ?? '', ['leads_retrieval', 'pages_manage_metadata', 'pages_show_list'], true)) {
+                foreach ((array) ($scope['target_ids'] ?? []) as $id) {
+                    $id = (string) $id;
+                    if (!isset($pages[$id])) {
+                        $pages[$id] = $graph->node_name($id, $token) ?: $id;
+                    }
+                }
+            }
+        }
+
+        $assets = ['pages' => $pages, 'datasets' => $datasets, 'at' => date('Y-m-d H:i:s')];
+        meta_capi_set('meta_capi_fb_assets', json_encode($assets));
+
+        return $assets;
+    }
+
+    public function fb_assets()
+    {
+        $assets = json_decode(meta_capi_opt_fresh('meta_capi_fb_assets'), true);
+
+        return is_array($assets) ? $assets + ['pages' => [], 'datasets' => []] : ['pages' => [], 'datasets' => []];
+    }
+
+    /**
+     * Use this Page for lead import (subscribe it to the app's webhook and
+     * tell the hub) and this dataset for events.
+     */
+    public function fb_apply($page_id, $dataset_id)
+    {
+        $page_id    = preg_replace('/\D+/', '', (string) $page_id);
+        $dataset_id = preg_replace('/\D+/', '', (string) $dataset_id);
+        $assets     = $this->fb_assets();
+        $notes      = [];
+        $ok         = true;
+
+        if ($dataset_id !== '') {
+            meta_capi_set('meta_capi_dataset_id', $dataset_id);
+            $notes[] = 'Events go to dataset ' . ($assets['datasets'][$dataset_id] ?? $dataset_id) . '.';
+        }
+
+        $old_page = meta_capi_opt('meta_capi_page_id');
+        if ($page_id === '') {
+            return ['ok' => true, 'message' => implode(' ', $notes) ?: 'Nothing to change.'];
+        }
+
+        if ($old_page !== '' && $old_page !== $page_id) {
+            $this->fb_release_page($old_page);
+        }
+
+        meta_capi_set('meta_capi_page_id', $page_id);
+        meta_capi_set('meta_capi_page_name', mb_substr((string) ($assets['pages'][$page_id] ?? ''), 0, 191));
+        meta_capi_set('meta_capi_import_enabled', '1');
+
+        $page = $this->resolve_page_token();
+        if (!$page['ok']) {
+            return ['ok' => false, 'message' => 'Could not open the Page: ' . $page['error']];
+        }
+
+        $sub = $this->graph()->subscribe_page($page_id, $page['token']);
+        if ($sub['ok']) {
+            meta_capi_set('meta_capi_page_subscribed', '1');
+            $reg = meta_capi_hub_register('add', $page_id, $page['name'] ?? '');
+            if ($reg['ok']) {
+                $notes[] = 'New leads from "' . ($page['name'] ?: $page_id) . '" now arrive instantly.';
+            } else {
+                $ok = false;
+                $notes[] = 'The Page is subscribed, but the platform hub did not register it (' . $reg['error'] . '); leads still arrive through the scheduled import.';
+            }
+        } else {
+            meta_capi_set('meta_capi_page_subscribed', '0');
+            $notes[] = 'Instant delivery is off (' . $sub['error'] . '); leads arrive through the scheduled import every ' . meta_capi_opt('meta_capi_import_interval') . ' min.';
+        }
+
+        $sync = $this->sync_forms();
+        $notes[] = $sync['message'];
+
+        meta_capi_log('connect', implode(' ', $notes), $ok ? 'info' : 'error');
+
+        return ['ok' => $ok, 'message' => implode(' ', $notes)];
+    }
+
+    private function fb_release_page($page_id)
+    {
+        try {
+            $token = meta_capi_page_token();
+            if ($token !== '') {
+                $pt = $this->graph()->page_token($page_id, $token);
+                if ($pt['ok']) {
+                    $this->graph()->unsubscribe_page($page_id, $pt['token']);
+                }
+            }
+            meta_capi_hub_register('remove', $page_id);
+        } catch (Throwable $e) {
+            log_message('error', 'Meta CAPI release page: ' . $e->getMessage());
+        }
+    }
+
+    public function fb_disconnect()
+    {
+        $page_id = meta_capi_opt('meta_capi_page_id');
+        if ($page_id !== '') {
+            $this->fb_release_page($page_id);
+        }
+        foreach (['meta_capi_access_token', 'meta_capi_page_token', 'meta_capi_fb_name', 'meta_capi_fb_type', 'meta_capi_fb_scopes',
+                     'meta_capi_fb_expires', 'meta_capi_fb_connected_at', 'meta_capi_fb_assets', 'meta_capi_page_subscribed'] as $key) {
+            meta_capi_set($key, '');
+        }
+        meta_capi_set('meta_capi_auth_mode', 'manual');
+        meta_capi_set('meta_capi_import_enabled', '0');
+        meta_capi_log('connect', 'Disconnected from Facebook; the token was deleted and lead import switched off.');
+
+        return ['ok' => true, 'message' => 'Disconnected. The Facebook token was deleted from this CRM.'];
     }
 }

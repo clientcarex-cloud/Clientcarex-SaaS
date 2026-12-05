@@ -25,3 +25,11 @@
         });
     });
 })(jQuery);
+
+/* Settings: "Another dataset ID…" reveals a text box. */
+(function ($) {
+    'use strict';
+    $(document).on('change', '.mcx-dataset', function () {
+        $(this).closest('.mcx-field').find('.mcx-dataset-other').toggle($(this).val() === '__other');
+    });
+})(jQuery);

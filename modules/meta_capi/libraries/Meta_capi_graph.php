@@ -130,6 +130,105 @@ class Meta_capi_graph
         return ['ok' => true, 'leads' => $out, 'error' => ''];
     }
 
+    /** One lead by its leadgen ID (what the webhook announces). */
+    public function lead($leadgen_id, $page_token)
+    {
+        return $this->request('GET', rawurlencode($leadgen_id), $page_token, [
+            'fields' => 'id,created_time,field_data,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,form_id,platform,is_organic',
+        ]);
+    }
+
+    public function form($form_id, $page_token)
+    {
+        return $this->request('GET', rawurlencode($form_id), $page_token, ['fields' => 'id,name,status,page_id']);
+    }
+
+    /** Make Meta send this Page's new leads to the app's webhook. */
+    public function subscribe_page($page_id, $page_token)
+    {
+        return $this->request('POST', rawurlencode($page_id) . '/subscribed_apps', $page_token, ['subscribed_fields' => 'leadgen']);
+    }
+
+    public function unsubscribe_page($page_id, $page_token)
+    {
+        return $this->request('DELETE', rawurlencode($page_id) . '/subscribed_apps', $page_token);
+    }
+
+    /* ─────────────────────── Connect with Facebook ─────────────────────── */
+
+    /** OAuth code → access token. The redirect URI must match the dialog's. */
+    public function exchange_code($app_id, $secret, $redirect_uri, $code)
+    {
+        return $this->request('GET', 'oauth/access_token', '', [
+            'client_id'     => $app_id,
+            'client_secret' => $secret,
+            'redirect_uri'  => $redirect_uri,
+            'code'          => $code,
+        ]);
+    }
+
+    /** Short-lived user token → ~60-day token (not needed for system-user tokens). */
+    public function long_lived($app_id, $secret, $token)
+    {
+        return $this->request('GET', 'oauth/access_token', '', [
+            'grant_type'        => 'fb_exchange_token',
+            'client_id'         => $app_id,
+            'client_secret'     => $secret,
+            'fb_exchange_token' => $token,
+        ]);
+    }
+
+    /** What a token is, who it belongs to, which assets each permission covers. */
+    public function debug_token($app_id, $secret, $token)
+    {
+        return $this->request('GET', 'debug_token', $app_id . '|' . $secret, ['input_token' => $token]);
+    }
+
+    public function me($token)
+    {
+        return $this->request('GET', 'me', $token, ['fields' => 'id,name']);
+    }
+
+    /** Pages the token can manage. */
+    public function pages($token)
+    {
+        return $this->paged('me/accounts', $token, ['fields' => 'id,name', 'limit' => 100]);
+    }
+
+    /** Ad accounts with their pixels/datasets. */
+    public function ad_accounts($token)
+    {
+        return $this->paged('me/adaccounts', $token, ['fields' => 'id,name,adspixels.limit(50){id,name}', 'limit' => 50]);
+    }
+
+    public function node_name($id, $token)
+    {
+        $res = $this->request('GET', rawurlencode($id), $token, ['fields' => 'id,name']);
+
+        return $res['ok'] ? (string) ($res['data']['name'] ?? '') : '';
+    }
+
+    private function paged($path, $token, array $args)
+    {
+        $out = [];
+        for ($guard = 0; $guard < 10; $guard++) {
+            $res = $this->request('GET', $path, $token, $args);
+            if (!$res['ok']) {
+                return ['ok' => false, 'items' => $out, 'error' => $res['error']];
+            }
+            foreach ((array) ($res['data']['data'] ?? []) as $item) {
+                $out[] = $item;
+            }
+            $after = $res['data']['paging']['cursors']['after'] ?? '';
+            if (empty($res['data']['paging']['next']) || $after === '') {
+                break;
+            }
+            $args['after'] = $after;
+        }
+
+        return ['ok' => true, 'items' => $out, 'error' => ''];
+    }
+
     /* ────────────────────────────── Transport ──────────────────────────── */
 
     public function request($method, $path, $token, array $params = [])
@@ -137,11 +236,17 @@ class Meta_capi_graph
         $url = $this->url($path);
         $ch  = curl_init();
 
-        $headers = ['Accept: application/json', 'Authorization: Bearer ' . $token];
+        $headers = ['Accept: application/json'];
+        if ((string) $token !== '') {
+            $headers[] = 'Authorization: Bearer ' . $token;
+        }
 
-        if ($method === 'GET') {
+        if ($method === 'GET' || $method === 'DELETE') {
             if (count($params)) {
                 $url .= '?' . http_build_query($params);
+            }
+            if ($method === 'DELETE') {
+                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'DELETE');
             }
         } else {
             curl_setopt($ch, CURLOPT_POST, true);

@@ -78,6 +78,14 @@ class Meta_capi extends AdminController
             return redirect(admin_url('meta_capi/settings'));
         }
 
+        $data['fb_assets']     = $this->meta_capi_model->fb_assets();
+        $data['hub']           = meta_capi_hub_config();
+        $data['hub_routes']    = [];
+        $data['hub_log']       = [];
+        if (meta_capi_is_master() && is_admin() && $this->db->table_exists(db_prefix() . 'meta_capi_hub_pages')) {
+            $data['hub_routes'] = $this->db->order_by('updated_at', 'desc')->get(db_prefix() . 'meta_capi_hub_pages')->result();
+            $data['hub_log']    = $this->db->order_by('id', 'desc')->limit(10)->get(db_prefix() . 'meta_capi_hub_log')->result();
+        }
         $data['statuses']      = meta_capi_statuses();
         $data['stage_map']     = meta_capi_stage_map();
         $data['custom_fields'] = meta_capi_custom_fields();
@@ -238,6 +246,134 @@ class Meta_capi extends AdminController
         $n = $this->meta_capi_model->backfill(7);
         $r = $this->meta_capi_model->flush(1000);
         $this->json(['ok' => true, 'message' => "{$n} event(s) queued from the last 7 days. Sent {$r['sent']}, failed {$r['failed']}, skipped {$r['skipped']}."]);
+    }
+
+    /* ═════════════════════════ Connect with Facebook ═════════════════════ */
+
+    /** Start Facebook Login for Business with the platform app. */
+    public function connect()
+    {
+        $this->require_edit();
+        if (!meta_capi_hub_ready()) {
+            set_alert('warning', 'Facebook connect is not set up on this platform yet.');
+
+            return redirect(admin_url('meta_capi/settings'));
+        }
+
+        $cfg   = meta_capi_hub_config();
+        $nonce = bin2hex(random_bytes(16));
+        $this->session->set_userdata('meta_capi_oauth_nonce', $nonce);
+
+        $version = meta_capi_opt('meta_capi_api_version');
+        $version = preg_match('/^v\d+\.\d+$/', $version) ? $version : 'v24.0';
+
+        redirect('https://www.facebook.com/' . $version . '/dialog/oauth?' . http_build_query([
+            'client_id'                     => $cfg['app_id'],
+            'redirect_uri'                  => meta_capi_hub_url('oauth'),
+            'config_id'                     => $cfg['config_id'],
+            'response_type'                 => 'code',
+            'override_default_response_type' => 'true',
+            'state'                         => meta_capi_hub_state_make(admin_url('meta_capi/oauth_callback'), $nonce),
+        ]));
+    }
+
+    /** The master hub sends the browser back here with the one-time code. */
+    public function oauth_callback()
+    {
+        $this->require_edit();
+        $state = meta_capi_hub_state_read((string) $this->input->get('state'));
+        $nonce = (string) $this->session->userdata('meta_capi_oauth_nonce');
+        $this->session->unset_userdata('meta_capi_oauth_nonce');
+
+        if (!$state || $nonce === '' || !hash_equals($nonce, (string) $state['n']) || $state['cb'] !== admin_url('meta_capi/oauth_callback')) {
+            set_alert('danger', 'The Facebook connection could not be verified (expired or opened in another browser). Please click Connect with Facebook again.');
+
+            return redirect(admin_url('meta_capi/settings'));
+        }
+
+        $error = (string) $this->input->get('error');
+        $code  = (string) $this->input->get('code');
+        if ($error !== '' || $code === '') {
+            $why = (string) ($this->input->get('error_description') ?: $this->input->get('error_reason') ?: $error ?: 'no code returned');
+            set_alert('warning', 'Facebook connection was cancelled: ' . $why);
+
+            return redirect(admin_url('meta_capi/settings'));
+        }
+
+        $result = $this->meta_capi_model->fb_finish($code);
+        if ($result['ok']) {
+            $assets = $result['assets'];
+            // One Page / one dataset: nothing to choose, apply straight away.
+            if (count($assets['pages']) === 1 || count($assets['datasets']) === 1) {
+                $page    = count($assets['pages']) === 1 ? (string) array_key_first($assets['pages']) : '';
+                $dataset = count($assets['datasets']) === 1 ? (string) array_key_first($assets['datasets']) : '';
+                $apply   = $this->meta_capi_model->fb_apply($page, $dataset);
+                $result['message'] .= ' ' . $apply['message'];
+            } else {
+                $result['message'] .= ' Choose the Page and dataset below.';
+            }
+        }
+        set_alert($result['ok'] ? 'success' : 'danger', $result['message']);
+        redirect(admin_url('meta_capi/settings'));
+    }
+
+    public function fb_apply()
+    {
+        $this->require_post();
+        $this->require_edit();
+        $dataset = (string) $this->input->post('dataset_id');
+        if ($dataset === '__other') {
+            $dataset = (string) $this->input->post('dataset_other');
+        }
+        $result = $this->meta_capi_model->fb_apply((string) $this->input->post('page_id'), $dataset);
+        set_alert($result['ok'] ? 'success' : 'warning', $result['message']);
+        redirect(admin_url('meta_capi/settings'));
+    }
+
+    public function fb_refresh()
+    {
+        $this->require_post();
+        $this->require_edit();
+        if (meta_capi_token() === '') {
+            return $this->json(['ok' => false, 'message' => 'Not connected.']);
+        }
+        $assets = $this->meta_capi_model->fb_discover();
+        $this->json(['ok' => true, 'message' => count($assets['pages']) . ' Page(s), ' . count($assets['datasets']) . ' dataset(s) found.']);
+    }
+
+    public function fb_disconnect()
+    {
+        $this->require_post();
+        $this->require_edit();
+        $this->json($this->meta_capi_model->fb_disconnect());
+    }
+
+    /** Master only: the platform app every CRM connects through. */
+    public function hub_settings()
+    {
+        $this->require_post();
+        if (!meta_capi_is_master() || !is_admin()) {
+            access_denied('Meta Conversions');
+        }
+        meta_capi_hub_ensure_schema();
+        $post = $this->input->post(null, false);
+
+        foreach (['meta_capi_hub_app_id', 'meta_capi_hub_config_id'] as $key) {
+            $value = preg_replace('/\D+/', '', (string) ($post[$key] ?? ''));
+            meta_capi_set($key, $value);
+        }
+        $secret = preg_replace('/\s+/', '', (string) ($post['meta_capi_hub_app_secret'] ?? ''));
+        if ($secret !== '') {
+            meta_capi_set('meta_capi_hub_app_secret', meta_capi_encrypt($secret));
+        }
+        if (!empty($post['regenerate_verify_token']) || meta_capi_opt_fresh('meta_capi_hub_verify_token') === '') {
+            meta_capi_set('meta_capi_hub_verify_token', meta_capi_encrypt(bin2hex(random_bytes(20))));
+        }
+        // Tenants build the hub URLs from this; it is the master's own base URL.
+        meta_capi_set('meta_capi_hub_base', base_url());
+
+        set_alert('success', 'Platform app saved.');
+        redirect(admin_url('meta_capi/settings'));
     }
 
     /* ─────────────────────────── Lead panel AJAX ───────────────────────── */

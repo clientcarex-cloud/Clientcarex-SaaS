@@ -6,6 +6,8 @@
         <div class="mcx-wrap">
             <?php $active = 'settings'; include __DIR__ . '/_nav.php'; ?>
 
+            <?php include __DIR__ . '/_connect.php'; ?>
+
             <?= form_open(admin_url('meta_capi/settings'), ['autocomplete' => 'off']); ?>
             <input type="hidden" name="meta_capi_form_capi" value="1">
             <div class="mcx-split">
