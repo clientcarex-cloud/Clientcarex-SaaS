@@ -140,7 +140,7 @@ class Meta_capi_graph
 
     public function form($form_id, $page_token)
     {
-        return $this->request('GET', rawurlencode($form_id), $page_token, ['fields' => 'id,name,status,page_id']);
+        return $this->request('GET', rawurlencode($form_id), $page_token, ['fields' => 'id,name,status,page_id,leads_count']);
     }
 
     /** Make Meta send this Page's new leads to the app's webhook. */

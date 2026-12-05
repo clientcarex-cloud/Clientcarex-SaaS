@@ -782,6 +782,10 @@ class Meta_capi_model extends App_Model
             $newest = (int) $form->cursor_time;
 
             $leads = $res['leads'];
+            $hidden = 0;
+            if ($res['ok'] && !count($leads) && !(int) $form->imported) {
+                $hidden = $this->hidden_lead_count($graph, $form->form_id, $page['token']);
+            }
             usort($leads, function ($a, $b) {
                 return strcmp((string) $a['created_time'], (string) $b['created_time']);
             });
@@ -810,6 +814,14 @@ class Meta_capi_model extends App_Model
                 'imported'       => (int) $form->imported + $imported,
                 'last_error'     => $res['ok'] ? '' : mb_substr($res['error'], 0, 500),
             ];
+            if ($hidden) {
+                $warning = 'Meta counts ' . $hidden . ' lead(s) on this form but returned none to the CRM. '
+                    . 'The Meta app is most likely still in Development mode (publish it in Meta for Developers), '
+                    . 'or the Page\'s Leads access settings do not allow this app.';
+                $update['last_error'] = $warning;
+                $errors++;
+                $last_error = $warning;
+            }
             if (!$res['ok']) {
                 $errors++;
                 $last_error = $res['error'];
@@ -835,6 +847,18 @@ class Meta_capi_model extends App_Model
         }
 
         return ['ok' => !$errors, 'message' => $message, 'created' => $created];
+    }
+
+    /**
+     * Leads Meta says the form holds when /leads came back empty. Meta does not
+     * error when it withholds leads (app in Development mode, Leads access
+     * blocked); it just returns an empty list, which looked like "no new leads".
+     */
+    private function hidden_lead_count($graph, $form_id, $token)
+    {
+        $res = $graph->form($form_id, $token);
+
+        return $res['ok'] ? max(0, (int) ($res['data']['leads_count'] ?? 0)) : 0;
     }
 
     private function import_status($message)
