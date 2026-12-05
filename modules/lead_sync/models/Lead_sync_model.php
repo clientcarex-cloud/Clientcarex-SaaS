@@ -364,7 +364,17 @@ class Lead_sync_model extends App_Model
             'company' => '', 'title' => '', 'city' => '', 'state' => '', 'zip' => '', 'address' => '',
             'website' => '', 'country_name' => '', 'source_name' => '', 'status_name' => '',
             'assigned_name' => '', 'tags' => '', 'lead_value' => '', 'dateadded' => null,
-            'description' => '', 'notes' => [], 'custom' => [],
+            'description' => '', 'notes' => [], 'custom' => [], 'meta' => [],
+        ];
+
+        // Meta's own columns (lead id, ad / campaign / form names, platform).
+        // They are skipped as lead fields, but the Meta Conversions module
+        // needs the lead id to report the lead's stages back to Meta.
+        $meta_columns = [
+            'id' => 'meta_lead_id', 'lead id' => 'meta_lead_id', 'leadgen id' => 'meta_lead_id',
+            'ad id' => 'ad_id', 'ad name' => 'ad_name', 'adset name' => 'adset_name', 'ad set name' => 'adset_name',
+            'campaign id' => 'campaign_id', 'campaign name' => 'campaign_name', 'form id' => 'form_id',
+            'form name' => 'form_name', 'platform' => 'platform',
         ];
 
         $simple = [
@@ -379,6 +389,14 @@ class Lead_sync_model extends App_Model
         foreach ($row as $i => $value) {
             $target = $map[$i] ?? 'extra';
             $value  = trim((string) $value);
+
+            $meta_key = $meta_columns[Lead_sync_sheet::norm_header($headers[$i] ?? '')] ?? '';
+            if ($meta_key !== '' && $value !== '') {
+                $meta_value = preg_replace('/^(l|ag|as|c|f):(?=\d)/i', '', $value);
+                if ($meta_key !== 'meta_lead_id' || preg_match('/^\d{14,20}$/', $meta_value)) {
+                    $out['meta'][$meta_key] = $meta_value;
+                }
+            }
 
             if ($target === 'ignore' || $value === '') {
                 continue;
@@ -572,7 +590,7 @@ class Lead_sync_model extends App_Model
         // automations, other modules — reacts to this and needs to know nothing
         // about Lead Sync.
         hooks()->do_action('lead_created', $lead_id);
-        hooks()->do_action('lead_sync_lead_imported', ['lead_id' => $lead_id, 'connection_id' => (int) $connection->id]);
+        hooks()->do_action('lead_sync_lead_imported', ['lead_id' => $lead_id, 'connection_id' => (int) $connection->id, 'meta' => $fields['meta']]);
 
         return $lead_id;
     }
