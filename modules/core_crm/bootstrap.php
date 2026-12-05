@@ -103,11 +103,50 @@ if (!function_exists('core_crm_restrict_access')) {
             }
 
             foreach ($segments as $segment) {
-                if (strpos($uri, 'admin/' . $segment) === 0) {
-                    access_denied('Restricted by Core CRM');
+                if (strpos($uri, 'admin/' . $segment) !== 0) {
+                    continue;
                 }
+
+                if ($slug === 'leads' && core_crm_ccx_leads_active()) {
+                    core_crm_route_leads_to_ccx($uri);
+                    continue; // an action endpoint CCX Leads relies on
+                }
+
+                access_denied('Restricted by Core CRM');
             }
         }
+    }
+}
+
+if (!function_exists('core_crm_ccx_leads_active')) {
+    function core_crm_ccx_leads_active()
+    {
+        // Its init file only runs when the module is active AND allowed for
+        // this tenant. A database "active" flag alone is not enough: perfex_saas
+        // strips modules outside the tenant's plan before loading them.
+        return defined('CCX_LEADS_MODULE_NAME');
+    }
+}
+
+if (!function_exists('core_crm_route_leads_to_ccx')) {
+    /**
+     * CCX Leads replaces the core Leads *screen*, but it still saves leads,
+     * changes statuses, marks lost/junk, adds notes and attachments, and manages
+     * statuses/sources through the core admin/leads/* endpoints. Blocking those
+     * left a tenant with no way to work a lead (and no lead_status_changed hook
+     * for other modules), so only the list page is redirected to CCX Leads.
+     */
+    function core_crm_route_leads_to_ccx($uri)
+    {
+        if (!preg_match('#^admin/leads(?:/index(?:/(\d+))?)?/?$#', $uri, $m)) {
+            return;
+        }
+        $CI = &get_instance();
+        if ($CI->input->is_ajax_request()) {
+            return; // the core lead modal is opened over AJAX from CCX screens
+        }
+
+        redirect(admin_url('ccx_leads' . (!empty($m[1]) ? '/index/' . (int) $m[1] : '')));
     }
 }
 
