@@ -75,7 +75,10 @@ class App_modules
 
         if (!$this->module_exists_in_database($name)) {
             $this->ci->db->where('module_name', $name);
-            $this->ci->db->insert(db_prefix() . 'modules', ['module_name' => $name, 'installed_version' => $module['headers']['version']]);
+            // 'active' is set explicitly: tenant schemas declare it NOT NULL with no
+            // default, so strict-mode MySQL rejects the row otherwise. It is flipped
+            // to 1 below once the activation hooks have run.
+            $this->ci->db->insert(db_prefix() . 'modules', ['module_name' => $name, 'installed_version' => $module['headers']['version'], 'active' => 0]);
         }
 
         include_once($module['init_file']);

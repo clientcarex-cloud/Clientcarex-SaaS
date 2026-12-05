@@ -1193,7 +1193,7 @@ CREATE TABLE `tblmodules` (
   `id` int NOT NULL,
   `module_name` varchar(55) COLLATE utf8mb4_unicode_ci NOT NULL,
   `installed_version` varchar(11) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `active` tinyint(1) NOT NULL
+  `active` tinyint(1) NOT NULL DEFAULT '0'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `tblnewsfeed_comment_likes` (
