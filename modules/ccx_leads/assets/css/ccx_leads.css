@@ -465,18 +465,18 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     #ccx_list_view table.table-ccx-leads tbody td:empty { display: none; }
 
     /* checkbox pinned to the card's left gutter */
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1) {
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-cb {
         position: absolute;
         left: 10px;
         top: 10px;
         padding: 0 !important;
     }
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1)::before,
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1) .checkbox { margin: 0; }
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1)::before { display: none; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-cb::before,
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-cb .checkbox { margin: 0; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-cb::before { display: none; }
 
     /* lead # sits in the card's top-right corner */
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(2) {
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-id {
         position: absolute;
         right: 12px;
         top: 10px;
@@ -484,29 +484,29 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
         font-size: 12px;
         color: #9ca3af;
     }
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(2)::before { content: '#'; flex: none; color: inherit; font-size: inherit; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-id::before { content: '#'; flex: none; color: inherit; font-size: inherit; }
 
     /* name = card title */
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(3) {
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-name {
         display: block;
         font-size: 15px;
         font-weight: 600;
         padding: 0 40px 4px 0 !important;
     }
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(3)::before { display: none; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-name::before { display: none; }
     /* View/Edit both just open the profile, same as tapping the name */
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(3) .row-options { display: none; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-name .row-options { display: none; }
 
     /* assigned: avatar + name on one line */
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(6) { align-items: center; }
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(6) br { display: none; }
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(6) img { width: 24px; height: 24px; margin-right: 6px; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-assigned { align-items: center; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-assigned br { display: none; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-assigned img { width: 24px; height: 24px; margin-right: 6px; }
 
     /* dates: keep the relative time, drop the second full-date line */
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(8) br,
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(8) .text-muted,
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(9) br,
-    #ccx_list_view table.table-ccx-leads tbody td:nth-child(9) .text-muted { display: none; }
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-lastcontact br,
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-lastcontact .text-muted,
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-created br,
+    #ccx_list_view table.table-ccx-leads tbody td.ccx-col-created .text-muted { display: none; }
 
     /* status dropdown should open below the badge, not off-screen */
     #ccx_list_view .ccx-status-dd .dropdown-menu { left: 0; right: auto; }
@@ -518,7 +518,7 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-due     { border-left-color: var(--ccx-tat-due); background: var(--ccx-tat-due-bg); }
     #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-ok      { border-left-color: var(--ccx-tat-ok); }
     #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-late    { border-left-color: #d1d5db; }
-    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-row td:nth-child(1) { left: 7px; }
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-row td.ccx-col-cb { left: 7px; }
     .ccx-tat-legend .ccx-tat-rules { margin-left: 0; width: 100%; }
 
     /* "No entries" / loading row */
