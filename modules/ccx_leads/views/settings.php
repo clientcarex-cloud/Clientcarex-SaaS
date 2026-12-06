@@ -826,6 +826,16 @@
                                     </div>
                                 </div>
 
+                                <div class="panel_s" style="border:1px solid #e5e7eb; border-radius:8px;">
+                                    <div class="panel-body">
+                                        <h5 class="tw-font-semibold tw-mt-0"><i class="fa-regular fa-comment-dots tw-mr-1"></i>
+                                            Call log quick answers</h5>
+                                        <p class="text-muted" style="font-size:12px;">Shown as a dropdown above the call
+                                            notes, in the lead pop-up and on the New Lead form. One answer per line.</p>
+                                        <textarea id="call_presets" class="form-control" rows="8"><?= e(implode("\n", ccx_leads_call_presets())); ?></textarea>
+                                    </div>
+                                </div>
+
                                 <h5 class="tw-font-semibold">Colours</h5>
                                 <div class="ccx-tat-legend" style="padding:0;">
                                     <span><i class="ccx-tat-dot ccx-tat-overdue"></i> Overdue: no call log in time</span>
@@ -1717,6 +1727,7 @@ console.log(data.lead_id);</code></pre>
         postData['new_minutes'] = $('#tat_new_minutes').val() || 15;
         postData['followup_status_ids'] = $('#tat_followup_status_ids').val() || [];
         postData['followup_hours'] = $('#tat_followup_hours').val() || 8;
+        postData['call_presets'] = $('#call_presets').val();
 
         btn.prop('disabled', true);
         $.post(admin_url + 'ccx_leads/save_tat_settings', postData).done(function (r) {

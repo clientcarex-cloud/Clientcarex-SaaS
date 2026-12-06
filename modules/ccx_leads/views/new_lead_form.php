@@ -436,6 +436,7 @@ function ccx_render_new_field($slug, $fs, $statuses, $sources, $members, $base_c
                 </div>
                 <div class="form-group">
                     <label for="call_log_description" class="control-label">Call Notes</label>
+                    <?php $this->load->view('ccx_leads/_call_log_presets', ['target' => 'call_log_description']); ?>
                     <textarea id="call_log_description" name="call_log_description" class="form-control" rows="3"
                         placeholder="Enter call notes..."></textarea>
                 </div>

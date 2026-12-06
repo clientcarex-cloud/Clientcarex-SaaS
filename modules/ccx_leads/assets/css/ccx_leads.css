@@ -380,6 +380,10 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
 .ccx-lead-modal-extras { margin-top: 8px; }
 .ccx-lead-modal-extras .table { margin-bottom: 0; }
 
+/* call log quick answers */
+.ccx-calllog-presets { margin-bottom: 6px; }
+.ccx-calllog-preset { color: #374151; background-color: #f8fafc; }
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
     .ccx-header-container { gap:8px; }

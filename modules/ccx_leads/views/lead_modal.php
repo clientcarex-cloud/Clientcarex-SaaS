@@ -119,8 +119,9 @@
                     <div role="tabpanel" class="tab-pane" id="lead_notes">
                         <?= form_open(admin_url('leads/add_note/' . $lead->id), ['id' => 'lead-notes']); ?>
                         <div class="form-group">
+                            <?php $this->load->view('ccx_leads/_call_log_presets', ['target' => 'lead_note_description']); ?>
                             <textarea id="lead_note_description" name="lead_note_description" class="form-control"
-                                rows="4"></textarea>
+                                rows="4" placeholder="Pick a quick answer above or type the call notes…"></textarea>
                         </div>
                         <div class="lead-select-date-contacted">
                             <?= render_datetime_input('custom_contact_date', 'lead_add_edit_datecontacted', _dt(date('Y-m-d H:i:s')), ['data-date-end-date' => date('Y-m-d')]); ?>

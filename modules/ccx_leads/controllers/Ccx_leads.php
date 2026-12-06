@@ -570,7 +570,11 @@ class Ccx_leads extends AdminController
 
         update_option(CCX_LEADS_TAT_OPTION, json_encode($settings));
 
-        echo json_encode(['success' => true, 'message' => 'Call log TAT settings saved']);
+        if ($this->input->post('call_presets') !== null) {
+            update_option(CCX_LEADS_CALL_PRESETS_OPTION, json_encode(ccx_leads_clean_call_presets($this->input->post('call_presets'))));
+        }
+
+        echo json_encode(['success' => true, 'message' => 'Call log settings saved']);
         die;
     }
 }

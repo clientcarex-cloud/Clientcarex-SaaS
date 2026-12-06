@@ -225,3 +225,49 @@ function ccx_leads_tat_overdue_sql($now = null)
 
     return $parts ? '(' . implode(' OR ', $parts) . ')' : '';
 }
+
+/* ---------- Quick answers for the call log box ---------- */
+
+define('CCX_LEADS_CALL_PRESETS_OPTION', 'ccx_leads_call_presets');
+
+function ccx_leads_call_presets_defaults()
+{
+    return [
+        'Not responding, so I sent my intro on WhatsApp',
+        'Busy on another call, so I sent my intro on WhatsApp',
+        'Not able to call on international number, chatting on WhatsApp',
+        'Asked to call back later, I will follow up',
+        'Asked me to share details, I shared them and will follow up',
+        'Cut the call, chatting on WhatsApp',
+        'Switched off / not reachable, will try again later',
+        'Interested, will schedule a site visit',
+        'Not interested',
+        'Wrong number',
+    ];
+}
+
+/** Admin-edited list (Settings → Call Mgmt), or the defaults when never saved. */
+function ccx_leads_call_presets()
+{
+    $saved = get_option(CCX_LEADS_CALL_PRESETS_OPTION);
+    if ($saved === '' || $saved === null) {
+        return ccx_leads_call_presets_defaults();
+    }
+    $list = json_decode($saved, true);
+
+    return is_array($list) ? $list : ccx_leads_call_presets_defaults();
+}
+
+/** Clean a newline-separated list typed in settings: trimmed, de-duplicated, max 50 × 255 chars. */
+function ccx_leads_clean_call_presets($text)
+{
+    $out = [];
+    foreach (preg_split('/\r\n|\r|\n/', (string) $text) as $line) {
+        $line = trim(preg_replace('/^\s*\d+[.)]\s*/', '', $line)); // drop "1. " numbering
+        if ($line !== '' && !in_array($line, $out, true)) {
+            $out[] = mb_substr($line, 0, 255);
+        }
+    }
+
+    return array_slice($out, 0, 50);
+}

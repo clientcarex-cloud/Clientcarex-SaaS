@@ -346,3 +346,22 @@ function ccx_delete_lead_note(wrapper, id, leadId) {
         alert_float('danger', xhr.responseText || 'Could not delete the call log');
     });
 }
+
+
+/* ---------- Call log quick answers ----------
+ * Picking an answer writes it into the call notes (or adds it on a new line
+ * if notes were already typed), then resets the dropdown so it can be reused. */
+$(document).on('change', '.ccx-calllog-preset', function () {
+    var text = $(this).val();
+    if (!text) {
+        return;
+    }
+    var $t = $('#' + $(this).data('target'));
+    var current = $.trim($t.val());
+    $t.val(current === '' ? text : current + '\n' + text).trigger('input').focus();
+    var el = $t.get(0);
+    if (el && el.setSelectionRange) {
+        el.setSelectionRange(el.value.length, el.value.length);
+    }
+    $(this).val('');
+});
