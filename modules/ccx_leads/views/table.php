@@ -104,9 +104,9 @@ foreach ($rResult as $aRow) {
     }
     $row[] = ccx_leads_status_dropdown($aRow['id'], $aRow['status'], $ccxStatuses, ccx_leads_can_change_status($aRow['id'], $aRow['assigned'], $aRow['addedfrom']), 'table');
 
-    $row[] = ($aRow['lastcontact'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . _dt($aRow['lastcontact']) . '">' . time_ago($aRow['lastcontact']) . '</span><br /><span class="text-muted">' . _dt($aRow['lastcontact']) . '</span>' : '');
+    $row[] = ($aRow['lastcontact'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . ccx_dt($aRow['lastcontact']) . '">' . time_ago($aRow['lastcontact']) . '</span><br /><span class="text-muted">' . ccx_dt($aRow['lastcontact']) . '</span>' : '');
 
-    $row[] = ($aRow['dateadded'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . _dt($aRow['dateadded']) . '">' . time_ago($aRow['dateadded']) . '</span><br /><span class="text-muted">' . _dt($aRow['dateadded']) . '</span>' : '');
+    $row[] = ($aRow['dateadded'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . ccx_dt($aRow['dateadded']) . '">' . time_ago($aRow['dateadded']) . '</span><br /><span class="text-muted">' . ccx_dt($aRow['dateadded']) . '</span>' : '');
 
     if ($tat) {
         $row['DT_RowClass'] = 'ccx-tat-row ccx-tat-' . $tat['state'];

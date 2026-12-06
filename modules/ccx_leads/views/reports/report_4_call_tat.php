@@ -178,8 +178,8 @@ function _fmt_tat_mins($m)
                 <td><?php echo $r['name']; ?></td>
                 <td><?php echo $r['phonenumber']; ?></td>
                 <td><?php echo $r['staff_name'] ?: '<span style="color:#9ca3af;">Unassigned</span>'; ?></td>
-                <td><?php echo date('d M Y H:i', strtotime($r['lead_created'])); ?></td>
-                <td><?php echo $r['first_call'] ? date('d M Y H:i', strtotime($r['first_call'])) : '-'; ?></td>
+                <td><?php echo ccx_dt($r['lead_created']); ?></td>
+                <td><?php echo $r['first_call'] ? ccx_dt($r['first_call']) : '-'; ?></td>
                 <td><?php echo $tat_display; ?></td>
                 <td><?php echo $sla; ?></td>
             </tr>

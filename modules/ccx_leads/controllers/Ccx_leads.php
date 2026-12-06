@@ -577,4 +577,24 @@ class Ccx_leads extends AdminController
         echo json_encode(['success' => true, 'message' => 'Call log settings saved']);
         die;
     }
+
+    /* AJAX: Save module date / time display format */
+    public function save_datetime_settings()
+    {
+        if (!is_admin()) {
+            ajax_access_denied();
+        }
+
+        $date = (string) $this->input->post('date_format');
+        $time = (string) $this->input->post('time_format');
+        if (!isset(ccx_leads_date_formats()[$date]) || !isset(ccx_leads_time_formats()[$time])) {
+            echo json_encode(['success' => false, 'message' => 'Unknown format']);
+            die;
+        }
+
+        update_option(CCX_LEADS_DATETIME_OPTION, json_encode(['date_format' => $date, 'time_format' => $time]));
+
+        echo json_encode(['success' => true, 'message' => 'Date & time format saved']);
+        die;
+    }
 }

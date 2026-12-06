@@ -126,14 +126,8 @@
                         <div class="lead-select-date-contacted">
                             <?= render_datetime_input('custom_contact_date', 'lead_add_edit_datecontacted', _dt(date('Y-m-d H:i:s')), ['data-date-end-date' => date('Y-m-d')]); ?>
                         </div>
-                        <div class="radio radio-primary">
-                            <input type="radio" name="contacted_indicator" id="contacted_indicator_yes" value="yes" checked>
-                            <label for="contacted_indicator_yes"><?= _l('lead_add_edit_contacted_this_lead'); ?></label>
-                        </div>
-                        <div class="radio radio-primary">
-                            <input type="radio" name="contacted_indicator" id="contacted_indicator_no" value="no">
-                            <label for="contacted_indicator_no"><?= _l('lead_not_contacted'); ?></label>
-                        </div>
+                        <?php /* Every call log counts as "I got in touch" (sets last contact); the yes/no choice is hidden. */ ?>
+                        <input type="hidden" name="contacted_indicator" value="yes">
                         <button type="submit"
                             class="btn btn-primary pull-right"><?= _l('lead_add_edit_add_note'); ?></button>
                         <?= form_close(); ?>
@@ -164,14 +158,14 @@
                                     <a href="<?= admin_url('profile/' . $note['addedfrom']); ?>" target="_blank">
                                         <h5 class="media-heading tw-font-semibold tw-mb-0">
                                             <?php if (!empty($note['date_contacted'])) { ?>
-                                                <span data-toggle="tooltip" data-title="<?= e(_dt($note['date_contacted'])); ?>">
+                                                <span data-toggle="tooltip" data-title="<?= e(ccx_dt($note['date_contacted'])); ?>">
                                                     <i class="fa fa-phone-square text-success" aria-hidden="true"></i>
                                                 </span>
                                             <?php } ?>
                                             <?= e(get_staff_full_name($note['addedfrom'])); ?>
                                         </h5>
                                         <span class="tw-text-sm tw-text-neutral-500">
-                                            <?= e(_l('lead_note_date_added', _dt($note['dateadded']))); ?>
+                                            <?= e(_l('lead_note_date_added', ccx_dt($note['dateadded']))); ?>
                                         </span>
                                     </a>
 
@@ -243,7 +237,7 @@
                                     <div class="feed-item">
                                         <div class="date">
                                             <span class="text-has-action" data-toggle="tooltip"
-                                                data-title="<?= e(_dt($log['date'])); ?>">
+                                                data-title="<?= e(ccx_dt($log['date'])); ?>">
                                                 <?= e(time_ago($log['date'])); ?>
                                             </span>
                                         </div>
@@ -295,7 +289,7 @@
                                             <?= e($_mail_activity['subject']); ?>
                                             <br />
                                             <small
-                                                class="text-muted display-block mtop5 font-medium-xs"><?= e(_dt($_mail_activity['dateadded'])); ?></small>
+                                                class="text-muted display-block mtop5 font-medium-xs"><?= e(ccx_dt($_mail_activity['dateadded'])); ?></small>
                                         </h4>
                                         <div class="lead-mail-activity-body">
                                             <hr />

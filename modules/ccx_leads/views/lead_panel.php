@@ -114,7 +114,7 @@
             <?php foreach ($activity_log as $log) { ?>
                 <div class="feed-item">
                     <div class="date"><span class="text-has-action" data-toggle="tooltip"
-                            data-title="<?php echo _dt($log['date']); ?>">
+                            data-title="<?php echo ccx_dt($log['date']); ?>">
                             <?php echo time_ago($log['date']); ?>
                         </span></div>
                     <div class="text">

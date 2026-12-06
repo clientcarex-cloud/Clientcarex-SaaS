@@ -60,7 +60,7 @@
                     <?php echo $converted; ?>
                 </td>
                 <td>
-                    <?php echo date('d M Y H:i', strtotime($r['dateadded'])); ?>
+                    <?php echo ccx_dt($r['dateadded']); ?>
                 </td>
             </tr>
         <?php } ?>

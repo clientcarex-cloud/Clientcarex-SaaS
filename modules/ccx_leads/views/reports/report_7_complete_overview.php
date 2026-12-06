@@ -59,10 +59,10 @@
                     <?php echo $r['lead_value'] ? number_format($r['lead_value'], 2) : '-'; ?>
                 </td>
                 <td>
-                    <?php echo ($r['lastcontact'] && $r['lastcontact'] != '0000-00-00 00:00:00') ? date('d M Y H:i', strtotime($r['lastcontact'])) : '-'; ?>
+                    <?php echo ($r['lastcontact'] && $r['lastcontact'] != '0000-00-00 00:00:00') ? ccx_dt($r['lastcontact']) : '-'; ?>
                 </td>
                 <td>
-                    <?php echo date('d M Y H:i', strtotime($r['dateadded'])); ?>
+                    <?php echo ccx_dt($r['dateadded']); ?>
                 </td>
             </tr>
         <?php } ?>

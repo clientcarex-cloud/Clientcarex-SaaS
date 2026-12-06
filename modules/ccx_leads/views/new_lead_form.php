@@ -446,16 +446,8 @@ function ccx_render_new_field($slug, $fs, $statuses, $sources, $members, $base_c
                     _dt(date('Y-m-d H:i:s')),
                     ['data-date-end-date' => date('Y-m-d')]
                 ); ?>
-                <div class="form-group">
-                    <div class="radio radio-primary">
-                        <input type="radio" name="call_log_contacted" id="call_log_contacted_yes" value="yes" checked>
-                        <label for="call_log_contacted_yes"><?= _l('lead_add_edit_contacted_this_lead'); ?></label>
-                    </div>
-                    <div class="radio radio-primary">
-                        <input type="radio" name="call_log_contacted" id="call_log_contacted_no" value="no">
-                        <label for="call_log_contacted_no"><?= _l('lead_not_contacted'); ?></label>
-                    </div>
-                </div>
+                <?php /* Every call log counts as "I got in touch" (sets last contact); the yes/no choice is hidden. */ ?>
+                <input type="hidden" name="call_log_contacted" value="yes">
             </div>
         </div>
     </div>

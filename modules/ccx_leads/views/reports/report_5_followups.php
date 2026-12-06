@@ -128,7 +128,7 @@ $pending = $total - $notified;
                 <td><?php echo $r['lead_name']; ?></td>
                 <td><?php echo $r['phonenumber']; ?></td>
                 <td><?php echo $r['reminder_desc']; ?></td>
-                <td><?php echo date('d M Y H:i', strtotime($r['reminder_date'])); ?></td>
+                <td><?php echo ccx_dt($r['reminder_date']); ?></td>
                 <td><?php echo $r['staff_name'] ?: '-'; ?></td>
                 <td><?php echo $r['created_by'] ?: '-'; ?></td>
                 <td><?php echo $r['lead_status'] ?: '-'; ?></td>

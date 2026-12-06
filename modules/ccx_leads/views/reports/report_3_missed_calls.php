@@ -128,7 +128,7 @@ $max_age = count($ages) > 0 ? max($ages) : 0;
                         echo '-';
                     } ?>
                 </td>
-                <td><?php echo isset($r['dateadded']) && $r['dateadded'] ? date('d M Y H:i', strtotime($r['dateadded'])) : '-'; ?>
+                <td><?php echo isset($r['dateadded']) && $r['dateadded'] ? ccx_dt($r['dateadded']) : '-'; ?>
                 </td>
                 <td><span class="<?php echo $age_class; ?>"><?php echo $days; ?>d</span></td>
             </tr>

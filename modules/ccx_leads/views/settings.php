@@ -67,6 +67,11 @@
                                         </a>
                                     </li>
                                     <li role="presentation">
+                                        <a href="#datetime_tab" aria-controls="datetime_tab" role="tab" data-toggle="tab">
+                                            <i class="fa-regular fa-calendar tw-mr-1"></i> Date &amp; Time
+                                        </a>
+                                    </li>
+                                    <li role="presentation">
                                         <a href="#api_tab" aria-controls="api_tab" role="tab" data-toggle="tab">
                                             <i class="fa-solid fa-plug tw-mr-1"></i> API
                                         </a>
@@ -849,6 +854,52 @@
                             </div>
                             <div role="tabpanel" class="tab-pane" id="reporting">
                                 <p class="text-muted">Reporting settings coming soon...</p>
+                            </div>
+
+                            <!-- ==================== DATE & TIME TAB ==================== -->
+                            <div role="tabpanel" class="tab-pane" id="datetime_tab">
+                                <?php $ccx_dts = ccx_leads_datetime_settings(); $ccx_sample = date('Y-m-d') . ' 14:30:00'; ?>
+                                <div class="tw-flex tw-items-center tw-justify-between tw-mb-4">
+                                    <div>
+                                        <h4 class="no-margin tw-font-semibold">Date &amp; Time Format</h4>
+                                        <p class="text-muted tw-mb-0" style="font-size:13px;">How dates and times are
+                                            shown across CCX Leads: list, kanban, lead pop-up, call logs and reports.</p>
+                                    </div>
+                                    <button type="button" class="btn btn-primary" id="ccx-save-datetime">
+                                        <i class="fa-regular fa-floppy-disk tw-mr-1"></i> Save Settings
+                                    </button>
+                                </div>
+                                <hr>
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label class="control-label" for="ccx_date_format">Date format</label>
+                                            <select id="ccx_date_format" class="form-control">
+                                                <?php foreach (ccx_leads_date_formats() as $k => $label) { ?>
+                                                    <option value="<?= e($k); ?>" <?= $ccx_dts['date_format'] === $k ? 'selected' : ''; ?>>
+                                                        <?= e($label); ?><?= $k !== 'system' ? ' — ' . e(date($k, strtotime($ccx_sample))) : ''; ?>
+                                                    </option>
+                                                <?php } ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label class="control-label" for="ccx_time_format">Time format</label>
+                                            <select id="ccx_time_format" class="form-control">
+                                                <?php foreach (ccx_leads_time_formats() as $k => $label) { ?>
+                                                    <option value="<?= e($k); ?>" <?= $ccx_dts['time_format'] === (string) $k ? 'selected' : ''; ?>><?= e($label); ?></option>
+                                                <?php } ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="control-label">Preview</label>
+                                        <p class="form-control-static tw-font-semibold" id="ccx_datetime_preview"><?= e(ccx_dt($ccx_sample)); ?></p>
+                                    </div>
+                                </div>
+                                <p class="text-muted" style="font-size:12px;">"Use CRM setting" follows Setup → Settings →
+                                    Localization. Date pickers keep the CRM format so dates you type are still saved correctly.</p>
                             </div>
 
                             <!-- ==================== API TAB ==================== -->
@@ -1715,6 +1766,41 @@ console.log(data.lead_id);</code></pre>
         $('#rc-strategy-desc span').hide();
         $('#rc-strategy-desc span[data-strategy="' + val + '"]').show();
     });
+
+    // Date & Time tab: live preview + save
+    (function () {
+        var crmDate = <?= json_encode(str_replace('%', '', get_current_date_format(true))); ?>;
+        var crm24 = <?= get_option('time_format') == 24 ? 'true' : 'false'; ?>;
+        var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        function pad(n) { return ('0' + n).slice(-2); }
+        function fmt(d, f) {
+            var map = { d: pad(d.getDate()), m: pad(d.getMonth() + 1), Y: d.getFullYear(), M: mon[d.getMonth()], y: String(d.getFullYear()).slice(-2), j: d.getDate(), n: d.getMonth() + 1 };
+            return f.replace(/[dmYMyjn]/g, function (c) { return map[c]; });
+        }
+        function preview() {
+            var d = new Date(); d.setHours(14, 30, 0, 0);
+            var df = $('#ccx_date_format').val(), tf = $('#ccx_time_format').val();
+            var use24 = tf === 'system' ? crm24 : tf === '24';
+            $('#ccx_datetime_preview').text(fmt(d, df === 'system' ? crmDate : df) + ' ' + (use24 ? '14:30' : '02:30 PM'));
+        }
+        $('#ccx_date_format, #ccx_time_format').on('change', preview);
+
+        $('#ccx-save-datetime').on('click', function () {
+            var btn = $(this).prop('disabled', true);
+            var postData = { date_format: $('#ccx_date_format').val(), time_format: $('#ccx_time_format').val() };
+            if (typeof csrfData !== 'undefined') {
+                postData[csrfData.token_name] = csrfData.hash;
+            }
+            $.post(admin_url + 'ccx_leads/save_datetime_settings', postData).done(function (r) {
+                r = typeof r === 'string' ? JSON.parse(r) : r;
+                alert_float(r.success ? 'success' : 'danger', r.message);
+            }).fail(function () {
+                alert_float('danger', 'Could not save settings');
+            }).always(function () {
+                btn.prop('disabled', false);
+            });
+        });
+    })();
 
     $('#ccx-save-tat').on('click', function () {
         var btn = $(this);
