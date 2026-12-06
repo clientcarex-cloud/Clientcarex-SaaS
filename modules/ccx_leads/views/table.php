@@ -47,7 +47,8 @@ $result = data_tables_init($aColumns, $sIndexColumn, $sTable, [], $where, [
     // Additional columns to fetch but not display
     'junk',
     'lost',
-    'source'
+    'source',
+    db_prefix() . 'leads.addedfrom as addedfrom',
 ]);
 
 $output = $result['output'];
@@ -84,21 +85,12 @@ foreach ($rResult as $aRow) {
     }
     $row[] = $assignedOutput;
 
-    // Status
-    // Status
-    $CI = &get_instance();
-    $status = null;
-    if (is_numeric($aRow['status'])) {
-        $status = $CI->leads_model->get_status($aRow['status']);
+    // Status (click to change)
+    static $ccxStatuses = null;
+    if ($ccxStatuses === null) {
+        $ccxStatuses = get_instance()->leads_model->get_status();
     }
-
-    $statusOutput = '';
-    if ($status && is_object($status)) {
-        $statusOutput = '<span class="label label-default inline-block" style="color:' . $status->color . ';border:1px solid ' . $status->color . '">' . $status->name . '</span>';
-    } else {
-        $statusOutput = $aRow['status'];
-    }
-    $row[] = $statusOutput;
+    $row[] = ccx_leads_status_dropdown($aRow['id'], $aRow['status'], $ccxStatuses, ccx_leads_can_change_status($aRow['id'], $aRow['assigned'], $aRow['addedfrom']), 'table');
 
     $row[] = ($aRow['lastcontact'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . _dt($aRow['lastcontact']) . '">' . time_ago($aRow['lastcontact']) . '</span><br /><span class="text-muted">' . _dt($aRow['lastcontact']) . '</span>' : '');
 

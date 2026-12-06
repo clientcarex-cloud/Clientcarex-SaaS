@@ -10,12 +10,72 @@ Requires at least: 2.3.*
 */
 
 define('CCX_LEADS_MODULE_NAME', 'ccx_leads');
-define('CCX_LEADS_VERSION', '1.0.2');
+define('CCX_LEADS_VERSION', '1.0.3');
 
 hooks()->add_action('admin_init', 'ccx_leads_module_init_menu_items');
 hooks()->add_action('app_admin_head', 'ccx_leads_add_head_components');
 hooks()->add_action('app_admin_footer', 'ccx_leads_load_js');
 hooks()->add_action('admin_init', 'ccx_leads_ensure_default_statuses');
+
+/** Lead is assigned to, or was added by, the logged-in staff member. */
+function ccx_leads_staff_owns_lead($lead_id, $assigned = null, $addedfrom = null)
+{
+    if ($assigned === null || $addedfrom === null) {
+        $row = get_instance()->db->select('assigned, addedfrom')->where('id', (int) $lead_id)->get(db_prefix() . 'leads')->row();
+        if (!$row) {
+            return false;
+        }
+        $assigned  = $row->assigned;
+        $addedfrom = $row->addedfrom;
+    }
+    $me = (int) get_staff_user_id();
+
+    return (int) $assigned === $me || (int) $addedfrom === $me;
+}
+
+/** Same rule as the update_status endpoint: edit permission, admin, or own lead. */
+function ccx_leads_can_change_status($lead_id, $assigned = null, $addedfrom = null)
+{
+    return is_admin() || staff_can('edit', 'leads') || ccx_leads_staff_owns_lead($lead_id, $assigned, $addedfrom);
+}
+
+/**
+ * Status badge that opens a "change status" dropdown (used in the leads table
+ * and the lead pop-up). Falls back to a plain badge when the user cannot edit.
+ */
+function ccx_leads_status_dropdown($lead_id, $status_id, $statuses, $can_change = true, $context = 'table')
+{
+    $current = null;
+    foreach ($statuses as $s) {
+        if ((int) $s['id'] === (int) $status_id) {
+            $current = $s;
+            break;
+        }
+    }
+    $name  = $current ? $current['name'] : '-';
+    $color = ($current && !empty($current['color'])) ? $current['color'] : '#757575';
+    $style = 'color:' . e($color) . ';border:1px solid ' . adjust_hex_brightness($color, 0.4) . ';background:' . adjust_hex_brightness($color, 0.04) . ';';
+    $lead_id = (int) $lead_id;
+
+    if (!$can_change) {
+        return '<span class="label ccx-lead-status-badge" style="' . $style . '">' . e($name) . '</span>';
+    }
+
+    $html  = '<div class="dropdown inline-block ccx-status-dd" data-lead-id="' . $lead_id . '">';
+    $html .= '<a href="#" class="dropdown-toggle label ccx-lead-status-badge tw-inline-flex tw-items-center tw-gap-1 hover:tw-opacity-80" style="' . $style . '"'
+        . ' data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Change status">'
+        . '<span class="ccx-status-name">' . e($name) . '</span> <i class="fa fa-caret-down"></i></a>';
+    $html .= '<ul class="dropdown-menu' . ($context === 'table' ? ' dropdown-menu-right' : '') . '">';
+    foreach ($statuses as $s) {
+        $active = (int) $s['id'] === (int) $status_id;
+        $html .= '<li' . ($active ? ' class="active"' : '') . '><a href="#" onclick="ccx_lead_change_status(' . $lead_id . ',' . (int) $s['id'] . ',this); return false;">'
+            . '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:' . e(!empty($s['color']) ? $s['color'] : '#757575') . '"></span>'
+            . e($s['name']) . ($active ? ' <i class="fa fa-check pull-right tw-mt-1"></i>' : '') . '</a></li>';
+    }
+    $html .= '</ul></div>';
+
+    return $html;
+}
 
 /**
  * Pre-defined lead statuses every CRM gets. They live in the core

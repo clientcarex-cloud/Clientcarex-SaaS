@@ -74,6 +74,38 @@ class Ccx_leads extends AdminController
         $this->app->get_table_data(module_views_path('ccx_leads', 'table'));
     }
 
+    /* AJAX: change a lead's status from the table or the lead pop-up */
+    public function update_status()
+    {
+        if (!$this->input->is_ajax_request() || !$this->input->post()) {
+            show_404();
+        }
+
+        $lead_id   = (int) $this->input->post('lead_id');
+        $status_id = (int) $this->input->post('status');
+
+        if (!$lead_id || !$this->leads_model->staff_can_access_lead($lead_id)
+            || (!staff_can('edit', 'leads') && !is_admin() && !ccx_leads_staff_owns_lead($lead_id))) {
+            header('HTTP/1.0 403 Forbidden');
+            echo json_encode(['success' => false, 'message' => _l('access_denied')]);
+            die;
+        }
+
+        $status = $this->leads_model->get_status($status_id);
+        if (!$status || !is_object($status)) {
+            echo json_encode(['success' => false, 'message' => 'Unknown status']);
+            die;
+        }
+
+        $this->leads_model->update_lead_status(['leadid' => $lead_id, 'status' => $status_id]);
+
+        echo json_encode([
+            'success' => true,
+            'message' => 'Status changed to ' . $status->name,
+            'html'    => ccx_leads_status_dropdown($lead_id, $status_id, $this->leads_model->get_status(), true, $this->input->post('context') === 'profile' ? 'profile' : 'table'),
+        ]);
+    }
+
     /* Get lead data for slide-over */
     public function get_lead_data($id)
     {

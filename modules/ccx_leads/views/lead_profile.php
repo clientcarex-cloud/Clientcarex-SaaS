@@ -52,6 +52,18 @@ if (!function_exists('ccx_field_order')) {
                     <span class="caret"></span>
                 </a>
                 <ul class="dropdown-menu dropdown-menu-right" id="lead-more-dropdown">
+                    <?php if (ccx_leads_can_change_status($lead->id, $lead->assigned, $lead->addedfrom) && !empty($statuses)) { ?>
+                        <li class="dropdown-header"><?= _l('lead_add_edit_status'); ?></li>
+                        <?php foreach ($statuses as $ccx_st) { ?>
+                            <li class="ccx-more-status<?= (int) $ccx_st['id'] === (int) $lead->status ? ' active' : ''; ?>" data-status-id="<?= (int) $ccx_st['id']; ?>">
+                                <a href="#" onclick="ccx_lead_change_status(<?= (int) $lead->id; ?>, <?= (int) $ccx_st['id']; ?>, this); return false;">
+                                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:<?= e($ccx_st['color'] ?: '#757575'); ?>"></span>
+                                    <?= e($ccx_st['name']); ?>
+                                </a>
+                            </li>
+                        <?php } ?>
+                        <li role="separator" class="divider"></li>
+                    <?php } ?>
                     <?php if ($lead->junk == 0) {
                         if ($lead->lost == 0 && (total_rows(db_prefix() . 'clients', ['leadid' => $lead->id]) == 0)) { ?>
                             <li>
@@ -243,7 +255,7 @@ if (!function_exists('ccx_field_order')) {
                         </dt>
                         <dd class="tw-text-neutral-900 tw-mt-2 mbot15">
                             <?php if (isset($lead)) {
-                                echo $lead->status_name != '' ? ('<span class="lead-status-' . e($lead->status) . ' label' . (empty($lead->color) ? ' label-default' : '') . '" style="color:' . e($lead->color) . ';border:1px solid ' . adjust_hex_brightness($lead->color, 0.4) . ';background: ' . adjust_hex_brightness($lead->color, 0.04) . ';">' . e($lead->status_name) . '</span>') : '-';
+                                echo ccx_leads_status_dropdown($lead->id, $lead->status, $statuses, ccx_leads_can_change_status($lead->id, $lead->assigned, $lead->addedfrom), 'profile');
                             } else {
                                 echo '-';
                             } ?>

@@ -194,3 +194,43 @@ $(function () {
         }
     });
 });
+
+/**
+ * Change a lead's status from the table column, the pop-up status badge or
+ * the pop-up "More" menu. Updates every visible badge for that lead and
+ * refreshes the table (and its status counters) without reopening the pop-up.
+ */
+function ccx_lead_change_status(leadId, statusId, el) {
+    var inProfile = $(el).closest('#ccx-lead-modal').length > 0;
+    $.post(admin_url + 'ccx_leads/update_status', {
+        lead_id: leadId,
+        status: statusId,
+        context: inProfile ? 'profile' : 'table'
+    }).done(function (res) {
+        try { res = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) { res = {}; }
+        if (!res.success) {
+            alert_float('danger', res.message || 'Could not change status.');
+            return;
+        }
+        // Pop-up badge + More menu checkmarks
+        if ($('#ccx-lead-modal').length) {
+            $('#ccx-lead-modal .ccx-status-dd[data-lead-id="' + leadId + '"]').each(function () {
+                $(this).replaceWith(res.html.replace('dropdown-menu dropdown-menu-right', 'dropdown-menu'));
+            });
+            $('#ccx-lead-modal .ccx-more-status').removeClass('active')
+                .filter('[data-status-id="' + statusId + '"]').addClass('active');
+        }
+        // Table cell
+        $('.table-ccx-leads .ccx-status-dd[data-lead-id="' + leadId + '"]').each(function () {
+            $(this).replaceWith(res.html.replace('class="dropdown-menu"', 'class="dropdown-menu dropdown-menu-right"'));
+        });
+        alert_float('success', res.message);
+        if ($.fn.DataTable && $.fn.DataTable.isDataTable('.table-ccx-leads')) {
+            $('.table-ccx-leads').DataTable().ajax.reload(null, false);
+        }
+    }).fail(function (xhr) {
+        var msg = 'Could not change status.';
+        try { msg = JSON.parse(xhr.responseText).message || msg; } catch (e) {}
+        alert_float('danger', msg);
+    });
+}
