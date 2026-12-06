@@ -10,7 +10,7 @@ Requires at least: 2.3.*
 */
 
 define('CCX_LEADS_MODULE_NAME', 'ccx_leads');
-define('CCX_LEADS_VERSION', '1.0.10');
+define('CCX_LEADS_VERSION', '1.0.11');
 
 require_once __DIR__ . '/helpers/ccx_leads_tat_helper.php';
 require_once __DIR__ . '/helpers/ccx_leads_description_helper.php';

@@ -474,6 +474,8 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     #ccx_list_view table.table-ccx-leads tbody td.ccx-col-cb::before,
     #ccx_list_view table.table-ccx-leads tbody td.ccx-col-cb .checkbox { margin: 0; }
     #ccx_list_view table.table-ccx-leads tbody td.ccx-col-cb::before { display: none; }
+    /* core hides the checkbox column on phones < 400px wide: drop the empty gutter */
+    #ccx_list_view table.table-ccx-leads.ccx-no-cb tbody tr { padding-left: 12px; }
 
     /* lead # sits in the card's top-right corner */
     #ccx_list_view table.table-ccx-leads tbody td.ccx-col-id {

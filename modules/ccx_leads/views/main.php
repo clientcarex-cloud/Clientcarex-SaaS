@@ -250,21 +250,27 @@
     $(function () {
         ccx_leads_table = initDataTable('.table-ccx-leads', admin_url + 'ccx_leads/table', [0], [0], CcxLeadsServerParams, [8, 'desc']);
 
-        // Mobile card layout: give every cell its column name so CSS can label it
+        // Mobile card layout: tag every cell with its column key + name so CSS can
+        // style and label it. Keyed by the DataTables column index, not DOM position:
+        // core hides the checkbox column on phones < 400px, which shifts every <td>.
+        var ccxLeadCols = ['cb', 'id', 'name', 'email', 'phone', 'assigned', 'status', 'lastcontact', 'created'];
         function ccxLabelLeadCells() {
             var $t = $('.table-ccx-leads');
-            var labels = $t.find('thead th').map(function () {
-                return $.trim($(this).text());
-            }).get();
-            $t.find('tbody tr').each(function () {
-                $(this).children('td').each(function (i) {
-                    if (labels[i]) {
-                        $(this).attr('data-label', labels[i]);
-                    }
-                });
+            if (!$.fn.DataTable.isDataTable($t)) {
+                return;
+            }
+            var api = $t.DataTable();
+            api.columns().every(function () {
+                var idx = this.index();
+                var label = $.trim($(this.header()).text());
+                $(this.nodes()).addClass('ccx-col-' + (ccxLeadCols[idx] || idx));
+                if (label) {
+                    $(this.nodes()).attr('data-label', label);
+                }
             });
+            $t.toggleClass('ccx-no-cb', !api.column(0).visible());
         }
-        $('.table-ccx-leads').on('draw.dt', ccxLabelLeadCells);
+        $('.table-ccx-leads').on('draw.dt column-visibility.dt', ccxLabelLeadCells);
         ccxLabelLeadCells();
 
         // Refresh list view table when the module lead modal closes after add/edit
