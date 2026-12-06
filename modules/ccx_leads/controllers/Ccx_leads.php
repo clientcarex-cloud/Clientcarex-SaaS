@@ -30,6 +30,8 @@ class Ccx_leads extends AdminController
         $data['sources'] = $this->leads_model->get_source();
         $data['members'] = $this->staff_model->get('', ['active' => 1]);
         $data['summary'] = $this->ccx_leads_model->get_status_summary();
+        $data['tat'] = ccx_leads_tat_settings();
+        $data['tat_overdue_count'] = $this->ccx_leads_model->count_tat_overdue();
         $data['field_settings_map'] = $this->ccx_leads_model->get_field_settings_map();
         $data['title'] = 'CCX Leads';
 
@@ -54,8 +56,13 @@ class Ccx_leads extends AdminController
         $this->load->model('ccx_leads_model');
         $leads = $this->ccx_leads_model->do_kanban_query($status, '', $page);
 
+        $tat_stats = ccx_leads_tat_note_stats(array_column($leads, 'id'));
         foreach ($leads as $lead) {
-            $this->load->view('ccx_leads/_kan_ban_card', ['lead' => $lead, 'status' => $status]);
+            $this->load->view('ccx_leads/_kan_ban_card', [
+                'lead'   => $lead,
+                'status' => $status,
+                'tat'    => ccx_leads_tat_state($lead, $tat_stats[(int) $lead['id']] ?? null) ?: false,
+            ]);
         }
     }
 
@@ -363,6 +370,9 @@ class Ccx_leads extends AdminController
         $rc_raw = get_option('ccx_leads_roller_coaster');
         $data['rc'] = $rc_raw ? json_decode($rc_raw, true) : [];
 
+        // Call-log TAT tab
+        $data['tat'] = ccx_leads_tat_settings();
+
         $this->load->view('ccx_leads/settings', $data);
     }
 
@@ -534,6 +544,33 @@ class Ccx_leads extends AdminController
         update_option('ccx_leads_roller_coaster', json_encode($settings));
 
         echo json_encode(['success' => true, 'message' => 'Roller Coaster settings saved']);
+        die;
+    }
+
+    /* AJAX: Save call-log TAT settings */
+    public function save_tat_settings()
+    {
+        if (!is_admin()) {
+            ajax_access_denied();
+        }
+
+        $settings = [
+            'enabled'             => $this->input->post('enabled') ? 1 : 0,
+            'new_status_ids'      => array_values(array_filter(array_map('intval', (array) $this->input->post('new_status_ids')))),
+            'new_minutes'         => max(1, min(10080, (int) $this->input->post('new_minutes'))),
+            'followup_status_ids' => array_values(array_filter(array_map('intval', (array) $this->input->post('followup_status_ids')))),
+            'followup_hours'      => max(1, min(720, (int) $this->input->post('followup_hours'))),
+        ];
+
+        $overlap = array_intersect($settings['new_status_ids'], $settings['followup_status_ids']);
+        if ($overlap) {
+            echo json_encode(['success' => false, 'message' => 'A status can be in only one rule']);
+            die;
+        }
+
+        update_option(CCX_LEADS_TAT_OPTION, json_encode($settings));
+
+        echo json_encode(['success' => true, 'message' => 'Call log TAT settings saved']);
         die;
     }
 }

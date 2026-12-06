@@ -259,6 +259,71 @@
     padding: 12px 16px 18px 16px;
 }
 
+/* ---------- Call-log TAT highlight ---------- */
+:root {
+    --ccx-tat-overdue: #dc2626; --ccx-tat-overdue-bg: #fef2f2;
+    --ccx-tat-due: #d97706;     --ccx-tat-due-bg: #fffbeb;
+    --ccx-tat-ok: #16a34a;      --ccx-tat-ok-bg: #f0fdf4;
+    --ccx-tat-late: #6b7280;    --ccx-tat-late-bg: #f3f4f6;
+}
+
+.ccx-tat-line { margin-top: 4px; }
+
+.ccx-tat-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+.ccx-tat-badge i { font-size: 10px; }
+.ccx-tat-badge.ccx-tat-overdue { color: var(--ccx-tat-overdue); background: var(--ccx-tat-overdue-bg); border-color: #fecaca; }
+.ccx-tat-badge.ccx-tat-due     { color: var(--ccx-tat-due);     background: var(--ccx-tat-due-bg);     border-color: #fde68a; }
+.ccx-tat-badge.ccx-tat-ok      { color: var(--ccx-tat-ok);      background: var(--ccx-tat-ok-bg);      border-color: #bbf7d0; }
+.ccx-tat-badge.ccx-tat-late    { color: var(--ccx-tat-late);    background: var(--ccx-tat-late-bg);    border-color: #e5e7eb; }
+.ccx-tat-badge.ccx-tat-overdue i { animation: ccx-tat-pulse 1.6s ease-in-out infinite; }
+@keyframes ccx-tat-pulse { 50% { opacity: .35; } }
+
+/* table rows: tinted background + coloured left edge */
+table.table-ccx-leads tbody tr.ccx-tat-row > td:first-child { box-shadow: inset 4px 0 0 transparent; }
+table.table-ccx-leads tbody tr.ccx-tat-overdue > td { background-color: var(--ccx-tat-overdue-bg) !important; }
+table.table-ccx-leads tbody tr.ccx-tat-due > td     { background-color: var(--ccx-tat-due-bg) !important; }
+table.table-ccx-leads tbody tr.ccx-tat-overdue > td:first-child { box-shadow: inset 4px 0 0 var(--ccx-tat-overdue); }
+table.table-ccx-leads tbody tr.ccx-tat-due > td:first-child     { box-shadow: inset 4px 0 0 var(--ccx-tat-due); }
+table.table-ccx-leads tbody tr.ccx-tat-ok > td:first-child      { box-shadow: inset 4px 0 0 var(--ccx-tat-ok); }
+table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: inset 4px 0 0 #d1d5db; }
+
+/* kanban cards */
+.kanban-card.ccx-tat-card { border-left-width: 4px; }
+.kanban-card.ccx-tat-overdue { border-left-color: var(--ccx-tat-overdue); background: var(--ccx-tat-overdue-bg); }
+.kanban-card.ccx-tat-due     { border-left-color: var(--ccx-tat-due);     background: var(--ccx-tat-due-bg); }
+.kanban-card.ccx-tat-ok      { border-left-color: var(--ccx-tat-ok); }
+.kanban-card.ccx-tat-late    { border-left-color: #d1d5db; }
+
+/* legend + filter pill */
+.ccx-tat-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    font-size: 12px;
+    color: #4b5563;
+    padding: 0 0 10px;
+}
+.ccx-tat-legend .ccx-tat-rules { margin-left: auto; }
+.ccx-tat-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.ccx-tat-dot.ccx-tat-overdue { background: var(--ccx-tat-overdue); }
+.ccx-tat-dot.ccx-tat-due     { background: var(--ccx-tat-due); }
+.ccx-tat-dot.ccx-tat-ok      { background: var(--ccx-tat-ok); }
+.ccx-tat-dot.ccx-tat-late    { background: #d1d5db; }
+.ccx-status-filter-item.ccx-tat-filter { color: var(--ccx-tat-overdue); }
+.ccx-status-filter-item.ccx-tat-filter i { font-size: 11px; }
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
     .ccx-header-container { gap:8px; }
@@ -385,6 +450,16 @@
 
     /* status dropdown should open below the badge, not off-screen */
     #ccx_list_view .ccx-status-dd .dropdown-menu { left: 0; right: auto; }
+
+    /* TAT colours on phone cards */
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-row > td { background: transparent !important; box-shadow: none !important; }
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-row { border-left-width: 4px; }
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-overdue { border-left-color: var(--ccx-tat-overdue); background: var(--ccx-tat-overdue-bg); }
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-due     { border-left-color: var(--ccx-tat-due); background: var(--ccx-tat-due-bg); }
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-ok      { border-left-color: var(--ccx-tat-ok); }
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-late    { border-left-color: #d1d5db; }
+    #ccx_list_view table.table-ccx-leads tbody tr.ccx-tat-row td:nth-child(1) { left: 7px; }
+    .ccx-tat-legend .ccx-tat-rules { margin-left: 0; width: 100%; }
 
     /* "No entries" / loading row */
     #ccx_list_view table.table-ccx-leads tbody td.dataTables_empty {

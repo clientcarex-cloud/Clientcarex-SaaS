@@ -239,3 +239,55 @@ function ccx_lead_change_status(leadId, statusId, el) {
         alert_float('danger', msg);
     });
 }
+
+
+/* ---------- Call-log TAT: keep badges counting without a reload ---------- */
+function ccx_tat_duration(sec) {
+    var m = Math.floor(Math.abs(sec) / 60);
+    if (m < 60) return m + 'm';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + 'h ' + ('0' + (m % 60)).slice(-2) + 'm';
+    return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+}
+
+function ccx_tat_tick() {
+    var now = Date.now();
+    $('.ccx-tat-badge[data-tat-remaining]').each(function () {
+        var $b = $(this);
+        if (!$b.data('tatT0')) {
+            $b.data('tatT0', now);
+        }
+        var remaining = parseInt($b.attr('data-tat-remaining'), 10) - Math.floor((now - $b.data('tatT0')) / 1000);
+        var windowSec = parseInt($b.attr('data-tat-window'), 10);
+        var rule = $b.attr('data-tat-rule');
+        var state, text;
+
+        if (rule === 'new') {
+            state = remaining > 0 ? 'due' : 'overdue';
+            text = remaining > 0 ? 'Call within ' + ccx_tat_duration(remaining) : 'No call · ' + ccx_tat_duration(remaining) + ' late';
+        } else if (remaining <= 0) {
+            state = 'overdue';
+            text = 'Call overdue ' + ccx_tat_duration(remaining);
+        } else if (remaining <= windowSec / 4) {
+            state = 'due';
+            text = 'Call due in ' + ccx_tat_duration(remaining);
+        } else {
+            state = 'ok';
+            text = 'Next call in ' + ccx_tat_duration(remaining);
+        }
+
+        var cls = 'ccx-tat-overdue ccx-tat-due ccx-tat-ok ccx-tat-late';
+        $b.removeClass(cls).addClass('ccx-tat-' + state);
+        $b.find('.ccx-tat-text').text(text);
+        if (state === 'overdue') {
+            $b.find('i').first().attr('class', 'fa-solid fa-triangle-exclamation');
+        }
+        $b.closest('tr.ccx-tat-row, .kanban-card.ccx-tat-card').removeClass(cls).addClass('ccx-tat-' + state);
+    });
+}
+
+$(function () {
+    ccx_tat_tick();
+    setInterval(ccx_tat_tick, 30000);
+    $('body').on('draw.dt', '.table-ccx-leads', ccx_tat_tick);
+});

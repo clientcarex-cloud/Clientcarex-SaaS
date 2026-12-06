@@ -104,6 +104,15 @@
                                     <span class="ccx-status-count"
                                         style="background: <?php echo $lost_color; ?>; color:#fff; opacity:0.95"><?php echo $lost_count; ?></span>
                                 </div>
+                                <?php if (!empty($tat['enabled'])) { ?>
+                                    <div class="ccx-status-filter-item ccx-tat-filter" data-status="tat_overdue"
+                                        tabindex="0" role="button" aria-pressed="false"
+                                        title="Leads with no call log within the TAT">
+                                        <i class="fa-solid fa-triangle-exclamation"></i> Call overdue
+                                        <span class="ccx-status-count"
+                                            style="background:#dc2626; color:#fff;"><?php echo (int) $tat_overdue_count; ?></span>
+                                    </div>
+                                <?php } ?>
                             </nav>
 
                             <div class="ccx-actions">
@@ -151,6 +160,33 @@
                         <div class="clearfix"></div>
 
                         <div id="ccx_leads_view_wrapper" class="">
+                            <?php if (!empty($tat['enabled']) && ($tat['new_status_ids'] || $tat['followup_status_ids'])) {
+                                $tat_names = function ($ids) use ($statuses) {
+                                    $n = [];
+                                    foreach ($statuses as $st) {
+                                        if (in_array((int) $st['id'], $ids, true)) {
+                                            $n[] = e($st['name']);
+                                        }
+                                    }
+                                    return implode(' / ', $n);
+                                };
+                                ?>
+                                <div class="ccx-tat-legend">
+                                    <span><i class="ccx-tat-dot ccx-tat-overdue"></i> Call overdue</span>
+                                    <span><i class="ccx-tat-dot ccx-tat-due"></i> Call due</span>
+                                    <span><i class="ccx-tat-dot ccx-tat-ok"></i> On track</span>
+                                    <span><i class="ccx-tat-dot ccx-tat-late"></i> First call late</span>
+                                    <span class="ccx-tat-rules text-muted">
+                                        <?php if ($tat['new_status_ids']) { ?>
+                                            <?= $tat_names($tat['new_status_ids']); ?>: first call log within <?= ccx_leads_tat_duration($tat['new_minutes'] * 60); ?>
+                                        <?php } ?>
+                                        <?php if ($tat['new_status_ids'] && $tat['followup_status_ids']) { ?> · <?php } ?>
+                                        <?php if ($tat['followup_status_ids']) { ?>
+                                            <?= $tat_names($tat['followup_status_ids']); ?>: a call log every <?= (int) $tat['followup_hours']; ?>h
+                                        <?php } ?>
+                                    </span>
+                                </div>
+                            <?php } ?>
                             <!-- Content loaded via JS or default to Kanban/List -->
                             <div id="ccx_kanban_view" class="hide">
                                 <?php echo $kanban_content; ?>

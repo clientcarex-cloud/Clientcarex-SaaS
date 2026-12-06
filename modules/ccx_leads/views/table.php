@@ -22,7 +22,10 @@ $where = [];
 if ($this->ci->input->post('custom_view')) {
     $custom_view = $this->ci->input->post('custom_view');
 
-    if ($custom_view == 'junk') {
+    if ($custom_view == 'tat_overdue') {
+        $tat_cond = ccx_leads_tat_overdue_sql();
+        array_push($where, 'AND junk = 0 AND lost = 0 AND ' . ($tat_cond !== '' ? $tat_cond : '0 = 1'));
+    } elseif ($custom_view == 'junk') {
         array_push($where, 'AND junk = 1');
     } elseif ($custom_view == 'lost') {
         array_push($where, 'AND lost = 1');
@@ -49,13 +52,19 @@ $result = data_tables_init($aColumns, $sIndexColumn, $sTable, [], $where, [
     'lost',
     'source',
     db_prefix() . 'leads.addedfrom as addedfrom',
+    db_prefix() . 'leads.last_status_change as last_status_change',
 ]);
 
 $output = $result['output'];
 $rResult = $result['rResult'];
 
+// Call-log TAT: one query for the whole page
+$tat_now   = time();
+$tat_stats = ccx_leads_tat_note_stats(array_column($rResult, 'id'));
+
 foreach ($rResult as $aRow) {
     $row = [];
+    $tat = ccx_leads_tat_state($aRow, $tat_stats[(int) $aRow['id']] ?? null, $tat_now);
 
     // Bulk actions
     $row[] = '<div class="checkbox"><input type="checkbox" value="' . $aRow['id'] . '"><label></label></div>';
@@ -68,6 +77,9 @@ foreach ($rResult as $aRow) {
     $nameRow .= '<a href="#" onclick="ccx_lead_profile(' . $aRow['id'] . '); return false;">' . _l('view') . '</a>';
     $nameRow .= ' | <a href="#" onclick="ccx_lead_profile(' . $aRow['id'] . '); return false;">' . _l('edit') . '</a>';
     $nameRow .= '</div>';
+    if ($tat) {
+        $nameRow .= '<div class="ccx-tat-line">' . ccx_leads_tat_badge($tat) . '</div>';
+    }
     $row[] = $nameRow;
 
     $row[] = ($aRow['email'] != '' ? '<a href="mailto:' . $aRow['email'] . '">' . $aRow['email'] . '</a>' : '');
@@ -95,6 +107,10 @@ foreach ($rResult as $aRow) {
     $row[] = ($aRow['lastcontact'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . _dt($aRow['lastcontact']) . '">' . time_ago($aRow['lastcontact']) . '</span><br /><span class="text-muted">' . _dt($aRow['lastcontact']) . '</span>' : '');
 
     $row[] = ($aRow['dateadded'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . _dt($aRow['dateadded']) . '">' . time_ago($aRow['dateadded']) . '</span><br /><span class="text-muted">' . _dt($aRow['dateadded']) . '</span>' : '');
+
+    if ($tat) {
+        $row['DT_RowClass'] = 'ccx-tat-row ccx-tat-' . $tat['state'];
+    }
 
     $output['aaData'][] = $row;
 }

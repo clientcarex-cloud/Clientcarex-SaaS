@@ -753,7 +753,89 @@
                                 <p class="text-muted">WA Web settings coming soon...</p>
                             </div>
                             <div role="tabpanel" class="tab-pane" id="call_mgmt">
-                                <p class="text-muted">Call Management settings coming soon...</p>
+                                <?php
+                                $tat = isset($tat) ? $tat : ccx_leads_tat_settings();
+                                $tat_status_options = function ($selected) use ($statuses) {
+                                    foreach ($statuses as $st) {
+                                        echo '<option value="' . e($st['id']) . '"' . (in_array((int) $st['id'], $selected, true) ? ' selected' : '') . '>' . e($st['name']) . '</option>';
+                                    }
+                                };
+                                ?>
+                                <div class="tw-flex tw-items-center tw-justify-between tw-mb-4">
+                                    <div>
+                                        <h4 class="no-margin tw-font-semibold">Call Log TAT</h4>
+                                        <p class="text-muted tw-mb-0" style="font-size:13px;">Highlight leads in the
+                                            leads list and kanban when a call log is due or overdue.</p>
+                                    </div>
+                                    <button type="button" class="btn btn-primary" id="ccx-save-tat">
+                                        <i class="fa-regular fa-floppy-disk tw-mr-1"></i> Save Settings
+                                    </button>
+                                </div>
+                                <hr>
+
+                                <div class="checkbox checkbox-primary" style="margin-bottom:20px;">
+                                    <input type="checkbox" id="tat_enabled" <?= $tat['enabled'] ? 'checked' : ''; ?>>
+                                    <label for="tat_enabled">Enable call log TAT tracking</label>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="panel_s" style="border:1px solid #e5e7eb; border-radius:8px;">
+                                            <div class="panel-body">
+                                                <h5 class="tw-font-semibold tw-mt-0"><i class="fa-solid fa-phone tw-mr-1"></i>
+                                                    First call (new leads)</h5>
+                                                <p class="text-muted" style="font-size:12px;">The first call log must be
+                                                    added within this time after the lead is received.</p>
+                                                <div class="form-group">
+                                                    <label class="control-label" for="tat_new_status_ids">Lead status</label>
+                                                    <select id="tat_new_status_ids" class="selectpicker" multiple
+                                                        data-width="100%" data-none-selected-text="None (rule off)">
+                                                        <?php $tat_status_options($tat['new_status_ids']); ?>
+                                                    </select>
+                                                </div>
+                                                <div class="form-group tw-mb-0">
+                                                    <label class="control-label" for="tat_new_minutes">Call log within (minutes)</label>
+                                                    <input type="number" min="1" max="10080" id="tat_new_minutes"
+                                                        class="form-control" value="<?= (int) $tat['new_minutes']; ?>">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="panel_s" style="border:1px solid #e5e7eb; border-radius:8px;">
+                                            <div class="panel-body">
+                                                <h5 class="tw-font-semibold tw-mt-0"><i class="fa-regular fa-clock tw-mr-1"></i>
+                                                    Follow-up (qualified leads)</h5>
+                                                <p class="text-muted" style="font-size:12px;">At least one call log within
+                                                    every period. The clock starts when the lead enters the status and
+                                                    restarts with each call log.</p>
+                                                <div class="form-group">
+                                                    <label class="control-label" for="tat_followup_status_ids">Lead status</label>
+                                                    <select id="tat_followup_status_ids" class="selectpicker" multiple
+                                                        data-width="100%" data-none-selected-text="None (rule off)">
+                                                        <?php $tat_status_options($tat['followup_status_ids']); ?>
+                                                    </select>
+                                                </div>
+                                                <div class="form-group tw-mb-0">
+                                                    <label class="control-label" for="tat_followup_hours">Call log every (hours)</label>
+                                                    <input type="number" min="1" max="720" id="tat_followup_hours"
+                                                        class="form-control" value="<?= (int) $tat['followup_hours']; ?>">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <h5 class="tw-font-semibold">Colours</h5>
+                                <div class="ccx-tat-legend" style="padding:0;">
+                                    <span><i class="ccx-tat-dot ccx-tat-overdue"></i> Overdue: no call log in time</span>
+                                    <span><i class="ccx-tat-dot ccx-tat-due"></i> Due: new lead waiting for its first call, or follow-up due within the last quarter of the period</span>
+                                    <span><i class="ccx-tat-dot ccx-tat-ok"></i> On track</span>
+                                    <span><i class="ccx-tat-dot ccx-tat-late"></i> First call was made, but late</span>
+                                </div>
+                                <p class="text-muted" style="font-size:12px; margin-top:8px;">A call log is any entry in
+                                    the lead's Call Logs tab (or the call notes on the new lead form). Junk and lost
+                                    leads are never flagged.</p>
                             </div>
                             <div role="tabpanel" class="tab-pane" id="reporting">
                                 <p class="text-muted">Reporting settings coming soon...</p>
@@ -1622,6 +1704,29 @@ console.log(data.lead_id);</code></pre>
         // Toggle descriptions
         $('#rc-strategy-desc span').hide();
         $('#rc-strategy-desc span[data-strategy="' + val + '"]').show();
+    });
+
+    $('#ccx-save-tat').on('click', function () {
+        var btn = $(this);
+        var postData = {};
+        if (typeof csrfData !== 'undefined') {
+            postData[csrfData.token_name] = csrfData.hash;
+        }
+        postData['enabled'] = $('#tat_enabled').is(':checked') ? 1 : 0;
+        postData['new_status_ids'] = $('#tat_new_status_ids').val() || [];
+        postData['new_minutes'] = $('#tat_new_minutes').val() || 15;
+        postData['followup_status_ids'] = $('#tat_followup_status_ids').val() || [];
+        postData['followup_hours'] = $('#tat_followup_hours').val() || 8;
+
+        btn.prop('disabled', true);
+        $.post(admin_url + 'ccx_leads/save_tat_settings', postData).done(function (r) {
+            r = typeof r === 'string' ? JSON.parse(r) : r;
+            alert_float(r.success ? 'success' : 'danger', r.message);
+        }).fail(function () {
+            alert_float('danger', 'Could not save settings');
+        }).always(function () {
+            btn.prop('disabled', false);
+        });
     });
 
     $('#ccx-save-rc').on('click', function () {

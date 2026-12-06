@@ -23,28 +23,15 @@
                         <?php echo _l('no_leads_found'); ?>
                     </p>
                 <?php } else { ?>
-                    <?php foreach ($leads as $lead) { ?>
-                        <div class="kanban-card" onclick="ccx_lead_profile(<?php echo $lead['id']; ?>)">
-                            <div class="kanban-card-title">
-                                <?php echo $lead['name']; ?>
-                            </div>
-                            <div class="text-muted" style="font-size:12px;">
-                                <?php echo $lead['company']; ?>
-                            </div>
-
-                            <div class="kanban-card-meta">
-                                <span class="text-has-action" data-toggle="tooltip" title="Last Contact">
-                                    <i class="fa fa-clock-o"></i>
-                                    <?php echo ($lead['lastcontact'] ? time_ago($lead['lastcontact']) : 'Never'); ?>
-                                </span>
-                                <div class="kanban-card-assigned">
-                                    <?php if ($lead['assigned'] != 0) {
-                                        echo staff_profile_image($lead['assigned'], array('staff-profile-image-small'));
-                                    } ?>
-                                </div>
-                            </div>
-                        </div>
-                    <?php } ?>
+                    <?php
+                    $tat_stats = ccx_leads_tat_note_stats(array_column($leads, 'id'));
+                    foreach ($leads as $lead) {
+                        $this->load->view('ccx_leads/_kan_ban_card', [
+                            'lead' => $lead,
+                            'tat'  => ccx_leads_tat_state($lead, $tat_stats[(int) $lead['id']] ?? null) ?: false, // false = no rule (CI caches view vars)
+                        ]);
+                    }
+                    ?>
                 <?php } ?>
             </div>
         </div>

@@ -257,6 +257,30 @@ class Ccx_leads_model extends App_Model
         return $this->db->get()->result_array();
     }
 
+    /** Leads (visible to the current staff member) whose call-log TAT is overdue now. */
+    public function count_tat_overdue()
+    {
+        $cond = ccx_leads_tat_overdue_sql();
+        if ($cond === '') {
+            return 0;
+        }
+
+        $this->db->from(db_prefix() . 'leads');
+        $this->db->where('junk', 0);
+        $this->db->where('lost', 0);
+        $this->db->where($cond, null, false);
+
+        if (!is_admin()) {
+            $this->db->group_start();
+            $this->db->where('assigned', get_staff_user_id());
+            $this->db->or_where('addedfrom', get_staff_user_id());
+            $this->db->or_where('is_public', 1);
+            $this->db->group_end();
+        }
+
+        return (int) $this->db->count_all_results();
+    }
+
     public function get_status_summary()
     {
         $this->db->select('status, junk, lost, count(*) as total');
