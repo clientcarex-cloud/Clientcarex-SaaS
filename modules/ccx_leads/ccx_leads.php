@@ -15,6 +15,56 @@ define('CCX_LEADS_VERSION', '1.0.2');
 hooks()->add_action('admin_init', 'ccx_leads_module_init_menu_items');
 hooks()->add_action('app_admin_head', 'ccx_leads_add_head_components');
 hooks()->add_action('app_admin_footer', 'ccx_leads_load_js');
+hooks()->add_action('admin_init', 'ccx_leads_ensure_default_statuses');
+
+/**
+ * Pre-defined lead statuses every CRM gets. They live in the core
+ * leads_status table, so every module (CCX Leads, Kanban, Meta / Lead Sync
+ * imports, web-to-lead, reports) sees the same list.
+ */
+function ccx_leads_default_statuses()
+{
+    return [
+        ['name' => 'New', 'color' => '#3b82f6', 'statusorder' => 1],
+        ['name' => 'Qualified', 'color' => '#10b981', 'statusorder' => 2],
+    ];
+}
+
+/**
+ * Adds any missing pre-defined status (matched by name, case-insensitive).
+ * Runs once per CRM (flag option) so a status the admin later deletes or
+ * renames is not re-created.
+ */
+function ccx_leads_ensure_default_statuses()
+{
+    $flag = 'ccx_leads_default_statuses_v1';
+    if (get_option($flag) === '1') {
+        return;
+    }
+
+    $CI    = &get_instance();
+    $table = db_prefix() . 'leads_status';
+    if (!$CI->db->table_exists($table)) {
+        return;
+    }
+
+    $existing = [];
+    foreach ($CI->db->select('name')->get($table)->result() as $row) {
+        $existing[mb_strtolower(trim($row->name))] = true;
+    }
+
+    foreach (ccx_leads_default_statuses() as $status) {
+        if (!isset($existing[mb_strtolower($status['name'])])) {
+            $CI->db->insert($table, $status);
+        }
+    }
+
+    if (get_option($flag) === '') {
+        add_option($flag, '1', 0);
+    } else {
+        update_option($flag, '1');
+    }
+}
 
 /**
  * Register activation module hook

@@ -49,7 +49,7 @@
                                 <div class="mcx-field">
                                     <label class="mcx-label">New leads get status</label>
                                     <select name="meta_capi_import_status" class="mcx-select">
-                                        <option value="0">— First status —</option>
+                                        <option value="0">— New (default) —</option>
                                         <?php foreach ($statuses as $mcx_id => $mcx_name) { ?><option value="<?= (int) $mcx_id; ?>" <?= (int) meta_capi_opt('meta_capi_import_status') === $mcx_id ? 'selected' : ''; ?>><?= html_escape($mcx_name); ?></option><?php } ?>
                                     </select>
                                 </div>

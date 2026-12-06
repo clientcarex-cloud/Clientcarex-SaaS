@@ -435,6 +435,27 @@ function meta_capi_statuses()
     return $cache['statuses'];
 }
 
+/**
+ * Status for imported leads when none is chosen: the one named "New", else the
+ * first status that is not the core "converted to customer" status (isdefault=1).
+ */
+function meta_capi_default_import_status()
+{
+    $rows = get_instance()->db->order_by('statusorder', 'asc')->get(db_prefix() . 'leads_status')->result();
+    foreach ($rows as $row) {
+        if (mb_strtolower(trim($row->name)) === 'new') {
+            return (int) $row->id;
+        }
+    }
+    foreach ($rows as $row) {
+        if (empty($row->isdefault)) {
+            return (int) $row->id;
+        }
+    }
+
+    return count($rows) ? (int) $rows[0]->id : 0;
+}
+
 function meta_capi_sources()
 {
     $cache = &meta_capi_cache();
