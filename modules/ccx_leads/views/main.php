@@ -238,6 +238,8 @@
     </a>
 <?php } ?>
 
+<?php $this->load->view('ccx_leads/_status_calllog_modal'); ?>
+
 <?php init_tail(); ?>
 <script>
     var CcxLeadsServerParams = {

@@ -53,6 +53,7 @@ $result = data_tables_init($aColumns, $sIndexColumn, $sTable, [], $where, [
     'source',
     db_prefix() . 'leads.addedfrom as addedfrom',
     db_prefix() . 'leads.last_status_change as last_status_change',
+    db_prefix() . 'leads.last_lead_status as last_lead_status',
 ]);
 
 $output = $result['output'];
@@ -102,7 +103,11 @@ foreach ($rResult as $aRow) {
     if ($ccxStatuses === null) {
         $ccxStatuses = get_instance()->leads_model->get_status();
     }
-    $row[] = ccx_leads_status_dropdown($aRow['id'], $aRow['status'], $ccxStatuses, ccx_leads_can_change_status($aRow['id'], $aRow['assigned'], $aRow['addedfrom']), 'table');
+    $row[] = ccx_leads_status_dropdown($aRow['id'], $aRow['status'], $ccxStatuses, ccx_leads_can_change_status($aRow['id'], $aRow['assigned'], $aRow['addedfrom']), 'table', [
+        'lost'        => (int) $aRow['lost'] === 1,
+        'junk'        => (int) $aRow['junk'] === 1,
+        'last_status' => $aRow['last_lead_status'],
+    ]);
 
     $row[] = ($aRow['lastcontact'] ? '<span class="text-has-action" data-toggle="tooltip" data-title="' . ccx_dt($aRow['lastcontact']) . '">' . time_ago($aRow['lastcontact']) . '</span><br /><span class="text-muted">' . ccx_dt($aRow['lastcontact']) . '</span>' : '');
 

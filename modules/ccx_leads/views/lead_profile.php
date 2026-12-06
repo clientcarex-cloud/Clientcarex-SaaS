@@ -67,14 +67,14 @@ if (!function_exists('ccx_field_order')) {
                     <?php if ($lead->junk == 0) {
                         if ($lead->lost == 0 && (total_rows(db_prefix() . 'clients', ['leadid' => $lead->id]) == 0)) { ?>
                             <li>
-                                <a href="#" onclick="lead_mark_as_lost(<?= e($lead->id); ?>); return false;">
+                                <a href="#" onclick="ccx_lead_change_status(<?= (int) $lead->id; ?>, 'lost', this); return false;">
                                     <i class="fa fa-mars"></i>
                                     <?= _l('lead_mark_as_lost'); ?>
                                 </a>
                             </li>
                         <?php } elseif ($lead->lost == 1) { ?>
                             <li>
-                                <a href="#" onclick="lead_unmark_as_lost(<?= e($lead->id); ?>); return false;">
+                                <a href="#" onclick="ccx_lead_change_status(<?= (int) $lead->id; ?>, 'restore', this); return false;">
                                     <i class="fa fa-smile-o"></i>
                                     <?= _l('lead_unmark_as_lost'); ?>
                                 </a>
@@ -85,14 +85,14 @@ if (!function_exists('ccx_field_order')) {
                     <?php if ($lead->lost == 0) {
                         if ($lead->junk == 0 && (total_rows(db_prefix() . 'clients', ['leadid' => $lead->id]) == 0)) { ?>
                             <li>
-                                <a href="#" onclick="lead_mark_as_junk(<?= e($lead->id); ?>); return false;">
+                                <a href="#" onclick="ccx_lead_change_status(<?= (int) $lead->id; ?>, 'junk', this); return false;">
                                     <i class="fa fa fa-times"></i>
                                     <?= _l('lead_mark_as_junk'); ?>
                                 </a>
                             </li>
                         <?php } elseif ($lead->junk == 1) { ?>
                             <li>
-                                <a href="#" onclick="lead_unmark_as_junk(<?= e($lead->id); ?>); return false;">
+                                <a href="#" onclick="ccx_lead_change_status(<?= (int) $lead->id; ?>, 'restore', this); return false;">
                                     <i class="fa fa-smile-o"></i>
                                     <?= _l('lead_unmark_as_junk'); ?>
                                 </a>
@@ -255,7 +255,12 @@ if (!function_exists('ccx_field_order')) {
                         </dt>
                         <dd class="tw-text-neutral-900 tw-mt-2 mbot15">
                             <?php if (isset($lead)) {
-                                echo ccx_leads_status_dropdown($lead->id, $lead->status, $statuses, ccx_leads_can_change_status($lead->id, $lead->assigned, $lead->addedfrom), 'profile');
+                                echo ccx_leads_status_dropdown($lead->id, $lead->status, $statuses, ccx_leads_can_change_status($lead->id, $lead->assigned, $lead->addedfrom), 'profile', [
+                                    'lost'        => $lead->lost == 1,
+                                    'junk'        => $lead->junk == 1,
+                                    'last_status' => $lead->last_lead_status,
+                                    'customer'    => total_rows(db_prefix() . 'clients', ['leadid' => $lead->id]) > 0,
+                                ]);
                             } else {
                                 echo '-';
                             } ?>
@@ -403,7 +408,14 @@ if (!function_exists('ccx_field_order')) {
                             $selected = $lead->status;
                         elseif (isset($status_id))
                             $selected = $status_id;
-                        echo render_leads_status_select($statuses, $selected, 'lead_add_edit_status');
+                        if (isset($lead)) {
+                            // Status changes need a call log: done from the status badge or the Call Logs tab
+                            echo render_leads_status_select($statuses, $selected, 'lead_add_edit_status', 'ccx_status_locked', ['disabled' => true]);
+                            echo '<input type="hidden" name="status" value="' . (int) $lead->status . '">';
+                            echo '<p class="text-muted small -tw-mt-2">To change the status, use the status badge or the Call Logs tab (a call log is required).</p>';
+                        } else {
+                            echo render_leads_status_select($statuses, $selected, 'lead_add_edit_status');
+                        }
                         break;
                     case 'source':
                         echo render_leads_source_select($sources, (isset($lead) ? $lead->source : get_option('leads_default_source')), 'lead_add_edit_source');

@@ -10,7 +10,7 @@ Requires at least: 2.3.*
 */
 
 define('CCX_LEADS_MODULE_NAME', 'ccx_leads');
-define('CCX_LEADS_VERSION', '1.0.9');
+define('CCX_LEADS_VERSION', '1.0.10');
 
 require_once __DIR__ . '/helpers/ccx_leads_tat_helper.php';
 require_once __DIR__ . '/helpers/ccx_leads_description_helper.php';
@@ -47,36 +47,66 @@ function ccx_leads_can_change_status($lead_id, $assigned = null, $addedfrom = nu
  * Status badge that opens a "change status" dropdown (used in the leads table
  * and the lead pop-up). Falls back to a plain badge when the user cannot edit.
  */
-function ccx_leads_status_dropdown($lead_id, $status_id, $statuses, $can_change = true, $context = 'table')
+function ccx_leads_status_dropdown($lead_id, $status_id, $statuses, $can_change = true, $context = 'table', $flags = [])
 {
-    $current = null;
-    foreach ($statuses as $s) {
-        if ((int) $s['id'] === (int) $status_id) {
-            $current = $s;
-            break;
+    $lost     = !empty($flags['lost']);
+    $junk     = !empty($flags['junk']);
+    $last_id  = (int) ($flags['last_status'] ?? 0);
+    $customer = !empty($flags['customer']);
+
+    $find = function ($id) use ($statuses) {
+        foreach ($statuses as $s) {
+            if ((int) $s['id'] === (int) $id) {
+                return $s;
+            }
         }
+
+        return null;
+    };
+
+    $current = $find($status_id);
+    $prev    = ($lost || $junk) ? $find($last_id) : null;
+    if ($lost) {
+        $name  = _l('lead_lost');
+        $color = '#ef4444';
+    } elseif ($junk) {
+        $name  = _l('lead_junk');
+        $color = '#9ca3af';
+    } else {
+        $name  = $current ? $current['name'] : '-';
+        $color = ($current && !empty($current['color'])) ? $current['color'] : '#757575';
     }
-    $name  = $current ? $current['name'] : '-';
-    $color = ($current && !empty($current['color'])) ? $current['color'] : '#757575';
-    $style = 'color:' . e($color) . ';border:1px solid ' . adjust_hex_brightness($color, 0.4) . ';background:' . adjust_hex_brightness($color, 0.04) . ';';
+    $style   = 'color:' . e($color) . ';border:1px solid ' . adjust_hex_brightness($color, 0.4) . ';background:' . adjust_hex_brightness($color, 0.04) . ';';
     $lead_id = (int) $lead_id;
+    // Lost / junk leads: also show the status they had before
+    $sub = $prev ? '<div class="ccx-status-prev text-muted">was ' . e($prev['name']) . '</div>' : '';
 
     if (!$can_change) {
-        return '<span class="label ccx-lead-status-badge" style="' . $style . '">' . e($name) . '</span>';
+        return '<span class="label ccx-lead-status-badge" style="' . $style . '">' . e($name) . '</span>' . $sub;
     }
+
+    $item = function ($value, $label, $dot, $active = false) use ($lead_id) {
+        return '<li' . ($active ? ' class="active"' : '') . '><a href="#" onclick="ccx_lead_change_status(' . $lead_id . ',\'' . e($value) . '\',this); return false;">'
+            . '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:' . e($dot) . '"></span>'
+            . e($label) . ($active ? ' <i class="fa fa-check pull-right tw-mt-1"></i>' : '') . '</a></li>';
+    };
 
     $html  = '<div class="dropdown inline-block ccx-status-dd" data-lead-id="' . $lead_id . '">';
     $html .= '<a href="#" class="dropdown-toggle label ccx-lead-status-badge tw-inline-flex tw-items-center tw-gap-1 hover:tw-opacity-80" style="' . $style . '"'
-        . ' data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Change status">'
+        . ' data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Change status (needs a call log)">'
         . '<span class="ccx-status-name">' . e($name) . '</span> <i class="fa fa-caret-down"></i></a>';
     $html .= '<ul class="dropdown-menu' . ($context === 'table' ? ' dropdown-menu-right' : '') . '">';
     foreach ($statuses as $s) {
-        $active = (int) $s['id'] === (int) $status_id;
-        $html .= '<li' . ($active ? ' class="active"' : '') . '><a href="#" onclick="ccx_lead_change_status(' . $lead_id . ',' . (int) $s['id'] . ',this); return false;">'
-            . '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:' . e(!empty($s['color']) ? $s['color'] : '#757575') . '"></span>'
-            . e($s['name']) . ($active ? ' <i class="fa fa-check pull-right tw-mt-1"></i>' : '') . '</a></li>';
+        $html .= $item((int) $s['id'], $s['name'], !empty($s['color']) ? $s['color'] : '#757575', !$lost && !$junk && (int) $s['id'] === (int) $status_id);
     }
-    $html .= '</ul></div>';
+    $html .= '<li role="separator" class="divider"></li>';
+    if ($lost || $junk) {
+        $html .= $item('restore', 'Restore' . ($prev ? ' (' . $prev['name'] . ')' : ''), '#10b981');
+    } elseif (!$customer) {
+        $html .= $item('lost', _l('lead_lost'), '#ef4444');
+        $html .= $item('junk', _l('lead_junk'), '#9ca3af');
+    }
+    $html .= '</ul></div>' . $sub;
 
     return $html;
 }

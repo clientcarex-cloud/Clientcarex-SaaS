@@ -117,17 +117,56 @@
                 </div>
                 <?php if (isset($lead)) { ?>
                     <div role="tabpanel" class="tab-pane" id="lead_notes">
-                        <?= form_open(admin_url('leads/add_note/' . $lead->id), ['id' => 'lead-notes']); ?>
+                        <?= form_open(admin_url('ccx_leads/add_call_log'), ['id' => 'lead-notes']); ?>
+                        <input type="hidden" name="lead_id" value="<?= (int) $lead->id; ?>">
+                        <?php if (ccx_leads_can_change_status($lead->id, $lead->assigned, $lead->addedfrom)) {
+                            $ccx_is_customer = total_rows(db_prefix() . 'clients', ['leadid' => $lead->id]) > 0;
+                            $ccx_cur_name = '-';
+                            if ($lead->lost == 1) {
+                                $ccx_cur_name = _l('lead_lost');
+                            } elseif ($lead->junk == 1) {
+                                $ccx_cur_name = _l('lead_junk');
+                            } else {
+                                foreach ($statuses as $ccx_st) {
+                                    if ((int) $ccx_st['id'] === (int) $lead->status) {
+                                        $ccx_cur_name = $ccx_st['name'];
+                                    }
+                                }
+                            } ?>
+                            <div class="form-group ccx-calllog-status">
+                                <label for="ccx_calllog_status" class="control-label">Update lead status <span class="text-muted">(optional)</span></label>
+                                <select id="ccx_calllog_status" name="status" class="form-control">
+                                    <option value="">Keep current status — <?= e($ccx_cur_name); ?></option>
+                                    <?php foreach ($statuses as $ccx_st) {
+                                        if ($lead->lost != 1 && $lead->junk != 1 && (int) $ccx_st['id'] === (int) $lead->status) {
+                                            continue;
+                                        } ?>
+                                        <option value="<?= (int) $ccx_st['id']; ?>"><?= e($ccx_st['name']); ?></option>
+                                    <?php } ?>
+                                    <?php if ($lead->lost == 1 || $lead->junk == 1) { ?>
+                                        <?php $ccx_prev = '';
+                                        foreach ($statuses as $ccx_st) {
+                                            if ((int) $ccx_st['id'] === (int) $lead->last_lead_status) {
+                                                $ccx_prev = $ccx_st['name'];
+                                            }
+                                        } ?>
+                                        <option value="restore">Restore<?= $ccx_prev !== '' ? ' to ' . e($ccx_prev) : ''; ?> (unmark <?= $lead->lost == 1 ? 'lost' : 'junk'; ?>)</option>
+                                    <?php } elseif (!$ccx_is_customer) { ?>
+                                        <option value="lost"><?= _l('lead_lost'); ?></option>
+                                        <option value="junk"><?= _l('lead_junk'); ?></option>
+                                    <?php } ?>
+                                </select>
+                            </div>
+                        <?php } ?>
                         <div class="form-group">
                             <?php $this->load->view('ccx_leads/_call_log_presets', ['target' => 'lead_note_description']); ?>
-                            <textarea id="lead_note_description" name="lead_note_description" class="form-control"
+                            <textarea id="lead_note_description" name="call_log" class="form-control"
                                 rows="4" placeholder="Pick a quick answer above or type the call notes…"></textarea>
                         </div>
                         <div class="lead-select-date-contacted">
                             <?= render_datetime_input('custom_contact_date', 'lead_add_edit_datecontacted', _dt(date('Y-m-d H:i:s')), ['data-date-end-date' => date('Y-m-d')]); ?>
                         </div>
-                        <?php /* Every call log counts as "I got in touch" (sets last contact); the yes/no choice is hidden. */ ?>
-                        <input type="hidden" name="contacted_indicator" value="yes">
+                        <?php /* Every call log counts as "I got in touch" (sets last contact). */ ?>
                         <button type="submit"
                             class="btn btn-primary pull-right"><?= _l('lead_add_edit_add_note'); ?></button>
                         <?= form_close(); ?>

@@ -196,49 +196,94 @@ $(function () {
 });
 
 /**
- * Change a lead's status from the table column, the pop-up status badge or
- * the pop-up "More" menu. Updates every visible badge for that lead and
- * refreshes the table (and its status counters) without reopening the pop-up.
+ * Change a lead's status (table badge, pop-up badge or pop-up "More" menu).
+ * A call log is required: inside the lead pop-up this opens the Call Logs tab
+ * with the status picked; from the table it asks for the call log in a small
+ * pop-up. The status is only changed when the call log is saved.
+ * statusId: a status id, or 'lost' / 'junk' / 'restore'.
  */
 function ccx_lead_change_status(leadId, statusId, el) {
-    var inProfile = $(el).closest('#ccx-lead-modal').length > 0;
-    var payload = {
-        lead_id: leadId,
-        status: statusId,
-        context: inProfile ? 'profile' : 'table'
-    };
-    // The CRM rejects POSTs without the CSRF token (empty 200 reply).
-    if (typeof csrfData !== 'undefined' && csrfData.token_name) {
-        payload[csrfData.token_name] = csrfData.hash;
-    }
-    $.post(admin_url + 'ccx_leads/update_status', payload).done(function (res) {
-        try { res = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) { res = {}; }
-        if (!res.success) {
-            alert_float('danger', res.message || 'Could not change status.');
+    var label = $.trim($(el).text()) || 'new status';
+    statusId = String(statusId);
+
+    var $form = $('#ccx-lead-modal #lead-notes');
+    if ($(el).closest('#ccx-lead-modal').length && $form.length) {
+        var $sel = $form.find('[name="status"]');
+        if (!$sel.find('option[value="' + statusId + '"]').length) {
+            alert_float('info', 'The lead already has this status');
             return;
         }
-        // Pop-up badge + More menu checkmarks
-        if ($('#ccx-lead-modal').length) {
-            $('#ccx-lead-modal .ccx-status-dd[data-lead-id="' + leadId + '"]').each(function () {
-                $(this).replaceWith(res.html.replace('dropdown-menu dropdown-menu-right', 'dropdown-menu'));
-            });
-            $('#ccx-lead-modal .ccx-more-status').removeClass('active')
-                .filter('[data-status-id="' + statusId + '"]').addClass('active');
-        }
-        // Table cell
-        $('.table-ccx-leads .ccx-status-dd[data-lead-id="' + leadId + '"]').each(function () {
-            $(this).replaceWith(res.html.replace('class="dropdown-menu"', 'class="dropdown-menu dropdown-menu-right"'));
+        $sel.val(statusId);
+        $('#ccx-lead-modal a[href="#lead_notes"]').tab('show');
+        setTimeout(function () {
+            $form.find('textarea[name="call_log"]').focus();
+        }, 200);
+        alert_float('info', 'Add the call log to change the status to ' + label);
+        return;
+    }
+
+    var $m = $('#ccx-status-calllog-modal');
+    if (!$m.length) {
+        alert_float('danger', 'Open the leads page to change the status.');
+        return;
+    }
+    var $f = $m.find('form');
+    $f[0].reset();
+    $f.find('[name="lead_id"]').val(leadId);
+    $f.find('[name="status"]').val(statusId);
+    $f.find('[type="submit"]').prop('disabled', false);
+    $m.find('.ccx-sc-status').text(label);
+    $m.find('#ccx_sc_contact_date').val('');
+    $m.modal('show');
+    if (typeof init_datepicker === 'function') {
+        init_datepicker();
+    }
+    $m.one('shown.bs.modal', function () {
+        $m.find('#ccx_sc_note').focus();
+    });
+}
+
+function ccx_post_call_log(data) {
+    if (typeof csrfData !== 'undefined' && csrfData.token_name) {
+        data.push({ name: csrfData.token_name, value: csrfData.hash });
+    }
+    return $.post(admin_url + 'ccx_leads/' + ($.grep(data, function (p) { return p.name === 'status' && p.value !== ''; }).length ? 'update_status' : 'add_call_log'), $.param(data))
+        .then(function (res) {
+            try { res = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) { res = {}; }
+            if (!res || !res.success) {
+                return $.Deferred().reject({ responseText: JSON.stringify(res || {}) });
+            }
+            return res;
         });
+}
+
+function ccx_call_log_error(xhr, fallback) {
+    var msg = fallback;
+    try { msg = JSON.parse(xhr.responseText).message || msg; } catch (e) {}
+    alert_float('danger', msg);
+}
+
+$(document).on('submit', '#ccx-status-calllog-form', function (e) {
+    e.preventDefault();
+    var $f = $(this);
+    if ($.trim($f.find('[name="call_log"]').val()) === '') {
+        alert_float('warning', 'A call log is required to change the status');
+        $f.find('[name="call_log"]').focus();
+        return false;
+    }
+    var $btn = $f.find('[type="submit"]').prop('disabled', true);
+    ccx_post_call_log($f.serializeArray()).done(function (res) {
         alert_float('success', res.message);
+        $('#ccx-status-calllog-modal').modal('hide');
         if ($.fn.DataTable && $.fn.DataTable.isDataTable('.table-ccx-leads')) {
             $('.table-ccx-leads').DataTable().ajax.reload(null, false);
         }
     }).fail(function (xhr) {
-        var msg = 'Could not change status.';
-        try { msg = JSON.parse(xhr.responseText).message || msg; } catch (e) {}
-        alert_float('danger', msg);
+        ccx_call_log_error(xhr, 'Could not change status.');
+        $btn.prop('disabled', false);
     });
-}
+    return false;
+});
 
 
 /* ---------- Call-log TAT: keep badges counting without a reload ---------- */
@@ -312,24 +357,23 @@ function ccx_reload_lead_modal(id, tab) {
 $(document).on('submit', '#ccx-lead-modal #lead-notes', function (e) {
     e.preventDefault();
     var $form = $(this);
-    var leadId = $('#ccx-lead-modal input[name="leadid"]').val();
+    var leadId = $form.find('input[name="lead_id"]').val();
+    var changing = $form.find('[name="status"]').val();
     var $btn = $form.find('[type="submit"]').prop('disabled', true);
 
-    if ($.trim($form.find('#lead_note_description').val()) === '') {
-        alert_float('warning', 'Please write the call notes first');
+    if ($.trim($form.find('textarea[name="call_log"]').val()) === '') {
+        alert_float('warning', changing ? 'A call log is required to change the status' : 'Please write the call notes first');
         $btn.prop('disabled', false);
         return false;
     }
 
-    $.post($form.attr('action'), $form.serialize())
-        .done(function () {
-            alert_float('success', 'Call log added');
-            ccx_reload_lead_modal(leadId, 'lead_notes');
-        })
-        .fail(function (xhr) {
-            alert_float('danger', xhr.responseText || 'Could not add the call log');
-            $btn.prop('disabled', false);
-        });
+    ccx_post_call_log($form.serializeArray()).done(function (res) {
+        alert_float('success', res.message);
+        ccx_reload_lead_modal(leadId, 'lead_notes');
+    }).fail(function (xhr) {
+        ccx_call_log_error(xhr, 'Could not add the call log');
+        $btn.prop('disabled', false);
+    });
     return false;
 });
 

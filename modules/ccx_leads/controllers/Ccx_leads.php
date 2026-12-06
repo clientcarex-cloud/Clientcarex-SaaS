@@ -81,35 +81,137 @@ class Ccx_leads extends AdminController
         $this->app->get_table_data(module_views_path('ccx_leads', 'table'));
     }
 
-    /* AJAX: change a lead's status from the table or the lead pop-up */
+    /**
+     * AJAX: change a lead's status. A call log is required — the status is
+     * only changed when the call log was saved. `status` is a status id, or
+     * lost / junk / restore (back to the status it had before lost/junk).
+     */
     public function update_status()
     {
         if (!$this->input->is_ajax_request() || !$this->input->post()) {
             show_404();
         }
+        $this->_call_log_and_status(true);
+    }
 
-        $lead_id   = (int) $this->input->post('lead_id');
-        $status_id = (int) $this->input->post('status');
+    /* AJAX: add a call log from the lead pop-up, optionally changing the status in the same step */
+    public function add_call_log()
+    {
+        if (!$this->input->is_ajax_request() || !$this->input->post()) {
+            show_404();
+        }
+        $this->_call_log_and_status(false);
+    }
 
-        if (!$lead_id || !$this->leads_model->staff_can_access_lead($lead_id)
-            || (!staff_can('edit', 'leads') && !is_admin() && !ccx_leads_staff_owns_lead($lead_id))) {
+    private function _json_out($data, $code = null)
+    {
+        if ($code === 403) {
             header('HTTP/1.0 403 Forbidden');
-            echo json_encode(['success' => false, 'message' => _l('access_denied')]);
-            die;
+        }
+        echo json_encode($data);
+        die;
+    }
+
+    private function _call_log_and_status($status_required)
+    {
+        $lead_id = (int) $this->input->post('lead_id');
+        $target  = trim((string) $this->input->post('status'));
+        $note    = trim((string) $this->input->post('call_log', true));
+
+        if (!$lead_id || !is_staff_member() || !$this->leads_model->staff_can_access_lead($lead_id)) {
+            $this->_json_out(['success' => false, 'message' => _l('access_denied')], 403);
         }
 
-        $status = $this->leads_model->get_status($status_id);
-        if (!$status || !is_object($status)) {
-            echo json_encode(['success' => false, 'message' => 'Unknown status']);
-            die;
+        $lead = $this->leads_model->get($lead_id);
+        if (!$lead) {
+            $this->_json_out(['success' => false, 'message' => 'Lead not found']);
         }
 
-        $this->leads_model->update_lead_status(['leadid' => $lead_id, 'status' => $status_id]);
+        if ($status_required && $target === '') {
+            $this->_json_out(['success' => false, 'message' => 'Pick a status']);
+        }
 
-        echo json_encode([
+        // Work out what the status change is (if any) before saving anything
+        $change = null; // ['type' => 'status'|'lost'|'junk'|'restore', 'id' => int, 'label' => string]
+        if ($target !== '') {
+            if (!ccx_leads_can_change_status($lead_id, $lead->assigned, $lead->addedfrom)) {
+                $this->_json_out(['success' => false, 'message' => 'You cannot change the status of this lead'], 403);
+            }
+            if ($target === 'lost' || $target === 'junk') {
+                if ($lead->lost == 1 || $lead->junk == 1) {
+                    $this->_json_out(['success' => false, 'message' => 'This lead is already marked as ' . ($lead->lost == 1 ? 'lost' : 'junk')]);
+                }
+                if (total_rows(db_prefix() . 'clients', ['leadid' => $lead_id]) > 0) {
+                    $this->_json_out(['success' => false, 'message' => 'This lead is already a customer']);
+                }
+                $change = ['type' => $target, 'id' => 0, 'label' => $target === 'lost' ? _l('lead_lost') : _l('lead_junk')];
+            } elseif ($target === 'restore') {
+                if ($lead->lost != 1 && $lead->junk != 1) {
+                    $this->_json_out(['success' => false, 'message' => 'This lead is not lost or junk']);
+                }
+                $prev = $this->leads_model->get_status((int) $lead->last_lead_status);
+                $change = ['type' => 'restore', 'id' => (int) $lead->last_lead_status, 'label' => ($prev && is_object($prev)) ? $prev->name : 'previous status'];
+            } else {
+                $status = $this->leads_model->get_status((int) $target);
+                if (!$status || !is_object($status)) {
+                    $this->_json_out(['success' => false, 'message' => 'Unknown status']);
+                }
+                if ((int) $status->id !== (int) $lead->status || $lead->lost == 1 || $lead->junk == 1) {
+                    $change = ['type' => 'status', 'id' => (int) $status->id, 'label' => $status->name];
+                }
+            }
+        }
+
+        if ($note === '') {
+            $this->_json_out(['success' => false, 'message' => $change ? 'A call log is required to change the status' : 'Please write the call notes first']);
+        }
+
+        // 1) Call log — same as core leads/add_note (sets date contacted + last contact)
+        $contacted = to_sql_date((string) $this->input->post('custom_contact_date'), true);
+        if (!$contacted) {
+            $contacted = date('Y-m-d H:i:s');
+        }
+        if ($change) {
+            $note .= "\n— Status: " . $change['label'];
+        }
+        $note_id = $this->misc_model->add_note(['description' => $note, 'date_contacted' => $contacted], 'lead', $lead_id);
+        if (!$note_id) {
+            $this->_json_out(['success' => false, 'message' => 'Could not save the call log']);
+        }
+        $this->db->where('id', $lead_id);
+        $this->db->update(db_prefix() . 'leads', ['lastcontact' => $contacted]);
+        if ($this->db->affected_rows() > 0) {
+            $this->leads_model->log_lead_activity($lead_id, 'not_lead_activity_contacted', false, serialize([
+                get_staff_full_name(get_staff_user_id()),
+                _dt($contacted),
+            ]));
+        }
+
+        // 2) Status change
+        if ($change) {
+            switch ($change['type']) {
+                case 'lost':
+                    $this->leads_model->mark_as_lost($lead_id);
+                    break;
+                case 'junk':
+                    $this->leads_model->mark_as_junk($lead_id);
+                    break;
+                case 'restore':
+                    $lead->lost == 1 ? $this->leads_model->unmark_as_lost($lead_id) : $this->leads_model->unmark_as_junk($lead_id);
+                    break;
+                default:
+                    if ($lead->lost == 1 || $lead->junk == 1) {
+                        // Picking a normal status brings a lost / junk lead back
+                        $this->db->where('id', $lead_id);
+                        $this->db->update(db_prefix() . 'leads', ['lost' => 0, 'junk' => 0]);
+                    }
+                    $this->leads_model->update_lead_status(['leadid' => $lead_id, 'status' => $change['id']]);
+            }
+        }
+
+        $this->_json_out([
             'success' => true,
-            'message' => 'Status changed to ' . $status->name,
-            'html'    => ccx_leads_status_dropdown($lead_id, $status_id, $this->leads_model->get_status(), true, $this->input->post('context') === 'profile' ? 'profile' : 'table'),
+            'message' => $change ? 'Call log added · status changed to ' . $change['label'] : 'Call log added',
         ]);
     }
 

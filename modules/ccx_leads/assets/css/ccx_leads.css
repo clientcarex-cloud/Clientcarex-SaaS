@@ -557,3 +557,15 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     transform: scale(1.02);
     background: #fff !important;
 }
+
+/* Lost / junk leads: previous status under the badge */
+.ccx-status-prev {
+    font-size: 11px;
+    margin-top: 3px;
+    line-height: 1.2;
+}
+
+/* Call Logs tab: status picker */
+.ccx-calllog-status select {
+    max-width: 360px;
+}
