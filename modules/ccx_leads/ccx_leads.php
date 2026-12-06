@@ -10,7 +10,7 @@ Requires at least: 2.3.*
 */
 
 define('CCX_LEADS_MODULE_NAME', 'ccx_leads');
-define('CCX_LEADS_VERSION', '1.0.11');
+define('CCX_LEADS_VERSION', '1.0.12');
 
 require_once __DIR__ . '/helpers/ccx_leads_tat_helper.php';
 require_once __DIR__ . '/helpers/ccx_leads_description_helper.php';
@@ -37,10 +37,19 @@ function ccx_leads_staff_owns_lead($lead_id, $assigned = null, $addedfrom = null
     return (int) $assigned === $me || (int) $addedfrom === $me;
 }
 
-/** Same rule as the update_status endpoint: edit permission, admin, or own lead. */
+/**
+ * Who may change a lead's status (table badge, lead pop-up, update_status endpoint):
+ * admins, staff with Leads "Edit" or Leads "View" (global) permission, and the
+ * lead's assignee / creator. "View" counts because anyone with it sees and works
+ * every lead in CCX Leads, and a status change always needs a call log, which is
+ * recorded against the staff member who made it.
+ */
 function ccx_leads_can_change_status($lead_id, $assigned = null, $addedfrom = null)
 {
-    return is_admin() || staff_can('edit', 'leads') || ccx_leads_staff_owns_lead($lead_id, $assigned, $addedfrom);
+    return is_admin()
+        || staff_can('edit', 'leads')
+        || staff_can('view', 'leads')
+        || ccx_leads_staff_owns_lead($lead_id, $assigned, $addedfrom);
 }
 
 /**

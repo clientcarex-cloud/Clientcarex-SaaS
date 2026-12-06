@@ -392,8 +392,10 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     .ccx-floating-settings-btn { bottom: 16px; right: 16px; }
 }
 
-/* ---------- Phones ---------- */
-@media (max-width: 767px) {
+/* ---------- Phones + small tablets / foldables / landscape phones (< 992px) ---------- */
+/* The desktop table needs ~1000px; below that every device gets the card layout,
+   not just narrow portrait phones. */
+@media (max-width: 991px) {
     /* less nested padding: panel-body + header + wrapper ate ~60px of a 375px screen */
     #ccx_leads_view_wrapper { padding: 8px 0 12px; }
     .ccx-header-container { padding: 4px 0 8px !important; gap: 10px !important; }
@@ -536,6 +538,27 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     #ccx_list_view .dataTables_info,
     #ccx_list_view .dataTables_paginate { float: none !important; text-align: center !important; width: 100%; }
 
+    /* long emails / names: overflow-wrap:anywhere is missing on iOS < 15.4 and old Android WebViews */
+    #ccx_list_view table.table-ccx-leads tbody td,
+    #ccx-lead-modal dd,
+    #ccx-lead-modal .lead-note .media-body { word-wrap: break-word; word-break: break-word; overflow-wrap: anywhere; }
+}
+
+/* Wider card screens (landscape phones, foldables, small tablets): two cards per row */
+@media (min-width: 600px) and (max-width: 991px) {
+    #ccx_list_view table.table-ccx-leads tbody {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        align-items: start;
+    }
+    #ccx_list_view table.table-ccx-leads tbody tr { margin-bottom: 0; }
+    #ccx_list_view table.table-ccx-leads tbody tr:only-child { grid-column: 1 / -1; }
+    .ccx-actions { width: auto; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 767px) {
     /* kanban: one column per swipe */
     .echo-kanban-container { scroll-snap-type: x mandatory; }
     .kanban-column { min-width: 85vw; max-width: 85vw; margin-right: 10px; scroll-snap-align: start; }
@@ -543,6 +566,52 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     .ccx-slideover-content { width: 100%; }
     .ccx-desc-qa { grid-template-columns: 1fr; }
     .ccx-floating-settings-btn { width: 42px; height: 42px; bottom: 14px; right: 14px; }
+
+    /* iPhone Safari zooms into any field under 16px when tapped and stays zoomed
+       (page then looks cut off / sideways) - Android does not, hence "fine on some phones". */
+    #ccx_list_view .dataTables_filter input,
+    #ccx-lead-modal .form-control,
+    #ccx-lead-modal .bootstrap-select .btn,
+    #ccx-status-calllog-modal .form-control { font-size: 16px; }
+
+    /* ---- lead pop-up: full screen on phones ---- */
+    #ccx-lead-modal { padding-left: 0 !important; padding-right: 0 !important; }
+    #ccx-lead-modal .modal-dialog { width: 100%; max-width: 100%; margin: 0; }
+    #ccx-lead-modal .modal-content { border: 0; border-radius: 0; min-height: 100vh; min-height: 100dvh; box-shadow: none; }
+    #ccx-lead-modal .modal-header { position: sticky; top: 0; z-index: 3; background: #fff; padding: 12px 44px 12px 14px; }
+    #ccx-lead-modal .modal-header .close { position: absolute; top: 8px; right: 8px; float: none; margin: 0; padding: 6px 10px; font-size: 26px; line-height: 1; }
+    #ccx-lead-modal .modal-title { flex-wrap: wrap; row-gap: 4px; font-size: 16px; line-height: 1.35; word-break: break-word; }
+    #ccx-lead-modal .modal-title > div { margin-left: 8px !important; }
+    #ccx-lead-modal .modal-body { padding: 12px; }
+    #ccx-lead-modal .horizontal-scrollable-tabs { margin-bottom: 12px !important; }
+    #ccx-lead-modal .nav-tabs-horizontal > li > a { padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+
+    /* action buttons above the profile: wrap instead of pushing off-screen */
+    #ccx-lead-modal .lead-wrapper > .tw-flex { flex-wrap: wrap; gap: 6px; }
+    #ccx-lead-modal .lead-wrapper > .tw-flex > * { margin-left: 0 !important; }
+    #ccx-lead-modal #lead-more-dropdown { max-height: 60vh; overflow-y: auto; }
+
+    /* profile: info columns stack with a little breathing room */
+    #ccx-lead-modal .lead-information-col { margin-bottom: 12px; }
+    #ccx-lead-modal .lead-info-heading h4 { margin-top: 6px; }
+
+    /* call log form: full-width button, easy to tap */
+    #ccx-lead-modal #lead-notes .btn[type="submit"] { float: none !important; width: 100%; min-height: 44px; margin-top: 4px; }
+    #ccx-lead-modal .ccx-calllog-status select { max-width: 100%; }
+    #ccx-lead-modal .table-responsive { -webkit-overflow-scrolling: touch; }
+
+    /* status -> call log pop-up: near full width, buttons side by side */
+    #ccx-status-calllog-modal .modal-dialog { margin: 8px; width: auto; }
+    #ccx-status-calllog-modal .modal-footer { display: flex; gap: 8px; }
+    #ccx-status-calllog-modal .modal-footer .btn { flex: 1 1 0; margin: 0; min-height: 44px; white-space: normal; }
+
+}
+
+/* Very narrow phones (320-374px, or large system font / display size) */
+@media (max-width: 374px) {
+    .ccx-actions > .btn { padding-left: 8px; padding-right: 8px; }
+    #ccx_list_view table.table-ccx-leads tbody td::before { flex-basis: 64px; font-size: 11px; }
+    #ccx_list_view table.table-ccx-leads tbody tr { padding-right: 10px; }
 }
 
 /* Ordering tab sortable */
