@@ -106,7 +106,7 @@
                                 </div>
                             </nav>
 
-                            <div class="ccx-actions" style="display:flex; gap:10px; align-items:center;">
+                            <div class="ccx-actions">
                                 <a href="<?php echo admin_url('ccx_leads/reports'); ?>" class="btn btn-default"
                                     aria-label="Reports">
                                     <i class="fa fa-chart-bar"></i> Reports
@@ -122,7 +122,7 @@
                                         aria-haspopup="true" aria-expanded="false">
                                         <i class="fa fa-filter" aria-hidden="true"></i>
                                     </button>
-                                    <ul class="dropdown-menu dropdown-menu-right" style="width:300px;">
+                                    <ul class="dropdown-menu dropdown-menu-right ccx-filter-menu">
                                         <li class="active"><a href="#" data-cview="all"
                                                 onclick="dt_custom_view('','.table-leads',''); return false;">
                                                 <?php echo _l('leads_all'); ?>
@@ -136,7 +136,7 @@
                                     </ul>
                                 </div>
 
-                                <div class="btn-group" data-toggle="tooltip"
+                                <div class="btn-group ccx-view-toggle" data-toggle="tooltip"
                                     title="<?php echo _l('leads_view_mode'); ?>" role="group" aria-label="View mode">
                                     <button type="button" class="btn btn-default" onclick="ccx_switch_view('list')"
                                         aria-pressed="false" aria-label="List view"><i class="fa fa-list"></i></button>
@@ -211,6 +211,23 @@
     var ccx_leads_table;
     $(function () {
         ccx_leads_table = initDataTable('.table-ccx-leads', admin_url + 'ccx_leads/table', [0], [0], CcxLeadsServerParams, [8, 'desc']);
+
+        // Mobile card layout: give every cell its column name so CSS can label it
+        function ccxLabelLeadCells() {
+            var $t = $('.table-ccx-leads');
+            var labels = $t.find('thead th').map(function () {
+                return $.trim($(this).text());
+            }).get();
+            $t.find('tbody tr').each(function () {
+                $(this).children('td').each(function (i) {
+                    if (labels[i]) {
+                        $(this).attr('data-label', labels[i]);
+                    }
+                });
+            });
+        }
+        $('.table-ccx-leads').on('draw.dt', ccxLabelLeadCells);
+        ccxLabelLeadCells();
 
         // Refresh list view table when the module lead modal closes after add/edit
         $('body').on('hidden.bs.modal', '#ccx-lead-modal', function () {

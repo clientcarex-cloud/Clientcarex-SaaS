@@ -206,8 +206,28 @@
     gap: 8px;
 }
 
+.ccx-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
 .ccx-actions .btn {
     min-height: 36px;
+}
+
+/* keep the list/kanban pair side by side at every width */
+.ccx-view-toggle {
+    display: inline-flex;
+    flex-wrap: nowrap;
+}
+
+.ccx-filter-menu {
+    width: 300px;
+    max-width: calc(100vw - 32px);
+    max-height: 60vh;
+    overflow-y: auto;
 }
 
 .ccx-floating-settings-btn {
@@ -245,6 +265,146 @@
     .ccx-status-filter-item { padding: 6px 10px; font-size: 12px; }
     .kanban-column { min-width: 260px; max-width: 260px; }
     .ccx-floating-settings-btn { bottom: 16px; right: 16px; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 767px) {
+    /* less nested padding: panel-body + header + wrapper ate ~60px of a 375px screen */
+    #ccx_leads_view_wrapper { padding: 8px 0 12px; }
+    .ccx-header-container { padding: 4px 0 8px !important; gap: 10px !important; }
+
+    /* status pills: one swipeable row instead of a tall wrapped block */
+    .ccx-status-filter {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        border-radius: 14px !important;
+    }
+    .ccx-status-filter::-webkit-scrollbar { display: none; }
+    .ccx-status-filter-item { flex: 0 0 auto; white-space: nowrap; }
+    .ccx-status-filter-item:hover { transform: none; }
+    .ccx-status-count { margin-left: 2px !important; }
+
+    /* actions: one row, New Lead takes the spare width */
+    .ccx-actions { width: 100%; flex-wrap: nowrap; gap: 8px; }
+    .ccx-actions > .btn { flex: 0 0 auto; padding-left: 10px; padding-right: 10px; }
+    .ccx-actions > .btn-info { flex: 1 1 auto; }
+    .ccx-actions .btn { min-height: 40px; }
+
+    /* DataTables toolbar (length / export / search) */
+    #ccx_list_view .dataTables_wrapper .dataTables_filter { float: none; width: 100%; text-align: left; }
+    #ccx_list_view .dataTables_wrapper .dataTables_filter label,
+    #ccx_list_view .dataTables_wrapper .dataTables_filter .input-group { width: 100%; }
+    #ccx_list_view .dataTables_wrapper .dataTables_filter input { width: 100% !important; }
+
+    /* ---- table -> stacked cards ---- */
+    #ccx_list_view .table-responsive { overflow: visible; border: 0; }
+    #ccx_list_view table.table-ccx-leads,
+    #ccx_list_view table.table-ccx-leads tbody { display: block; width: 100% !important; border: 0; }
+    #ccx_list_view table.table-ccx-leads thead { display: none; }
+
+    #ccx_list_view table.table-ccx-leads tbody tr {
+        display: block;
+        position: relative;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        margin-bottom: 10px;
+        padding: 10px 12px 6px 38px;
+    }
+
+    #ccx_list_view table.table-ccx-leads tbody td {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        border: 0 !important;
+        padding: 3px 0 !important;
+        min-height: 0;
+        text-align: left;
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    #ccx_list_view table.table-ccx-leads tbody td > * { min-width: 0; }
+    #ccx_list_view table.table-ccx-leads tbody td::before {
+        content: attr(data-label);
+        flex: 0 0 74px;
+        font-size: 12px;
+        color: #6b7280;
+        font-weight: 500;
+    }
+    #ccx_list_view table.table-ccx-leads tbody td:empty { display: none; }
+
+    /* checkbox pinned to the card's left gutter */
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1) {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        padding: 0 !important;
+    }
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1)::before,
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1) .checkbox { margin: 0; }
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(1)::before { display: none; }
+
+    /* lead # sits in the card's top-right corner */
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(2) {
+        position: absolute;
+        right: 12px;
+        top: 10px;
+        padding: 0 !important;
+        font-size: 12px;
+        color: #9ca3af;
+    }
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(2)::before { content: '#'; flex: none; color: inherit; font-size: inherit; }
+
+    /* name = card title */
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(3) {
+        display: block;
+        font-size: 15px;
+        font-weight: 600;
+        padding: 0 40px 4px 0 !important;
+    }
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(3)::before { display: none; }
+    /* View/Edit both just open the profile, same as tapping the name */
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(3) .row-options { display: none; }
+
+    /* assigned: avatar + name on one line */
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(6) { align-items: center; }
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(6) br { display: none; }
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(6) img { width: 24px; height: 24px; margin-right: 6px; }
+
+    /* dates: keep the relative time, drop the second full-date line */
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(8) br,
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(8) .text-muted,
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(9) br,
+    #ccx_list_view table.table-ccx-leads tbody td:nth-child(9) .text-muted { display: none; }
+
+    /* status dropdown should open below the badge, not off-screen */
+    #ccx_list_view .ccx-status-dd .dropdown-menu { left: 0; right: auto; }
+
+    /* "No entries" / loading row */
+    #ccx_list_view table.table-ccx-leads tbody td.dataTables_empty {
+        display: block;
+        text-align: center;
+        padding: 12px 0 !important;
+    }
+    #ccx_list_view table.table-ccx-leads tbody tr:has(td.dataTables_empty) { padding: 10px 12px; }
+    #ccx_list_view table.table-ccx-leads tbody td.dataTables_empty::before { display: none; }
+
+    /* pagination / info under the cards */
+    #ccx_list_view .dataTables_info,
+    #ccx_list_view .dataTables_paginate { float: none !important; text-align: center !important; width: 100%; }
+
+    /* kanban: one column per swipe */
+    .echo-kanban-container { scroll-snap-type: x mandatory; }
+    .kanban-column { min-width: 85vw; max-width: 85vw; margin-right: 10px; scroll-snap-align: start; }
+
+    .ccx-slideover-content { width: 100%; }
+    .ccx-floating-settings-btn { width: 42px; height: 42px; bottom: 14px; right: 14px; }
 }
 
 /* Ordering tab sortable */
