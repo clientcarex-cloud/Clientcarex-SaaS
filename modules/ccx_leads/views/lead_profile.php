@@ -352,7 +352,7 @@ if (!function_exists('ccx_field_order')) {
                             <?= ccx_field_label('description', _l('lead_description')); ?>
                         </dt>
                         <dd class="tw-text-neutral-900 tw-mt-1">
-                            <?= process_text_content_for_display((isset($lead) && $lead->description != '' ? $lead->description : '-')); ?>
+                            <?= ccx_leads_render_description(isset($lead) ? $lead->description : ''); ?>
                         </dd>
                     </dl>
                 <?php } ?>

@@ -10,9 +10,10 @@ Requires at least: 2.3.*
 */
 
 define('CCX_LEADS_MODULE_NAME', 'ccx_leads');
-define('CCX_LEADS_VERSION', '1.0.6');
+define('CCX_LEADS_VERSION', '1.0.7');
 
 require_once __DIR__ . '/helpers/ccx_leads_tat_helper.php';
+require_once __DIR__ . '/helpers/ccx_leads_description_helper.php';
 
 hooks()->add_action('admin_init', 'ccx_leads_module_init_menu_items');
 hooks()->add_action('app_admin_head', 'ccx_leads_add_head_components');

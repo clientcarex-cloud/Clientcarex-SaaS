@@ -291,3 +291,58 @@ $(function () {
     setInterval(ccx_tat_tick, 30000);
     $('body').on('draw.dt', '.table-ccx-leads', ccx_tat_tick);
 });
+
+
+/* ---------- Call logs inside the CCX lead pop-up ----------
+ * Core Perfex only turns #lead-notes into an AJAX form inside its own
+ * #lead-modal; in #ccx-lead-modal the browser did a plain POST and showed
+ * the raw JSON. Core's delete_lead_note() also re-opened the core pop-up. */
+function ccx_reload_lead_modal(id, tab) {
+    return requestGet('ccx_leads/lead_modal/' + id).done(function (html) {
+        $('#ccx-lead-modal .modal-content').html(html);
+        if (tab) {
+            $('#ccx-lead-modal a[href="#' + tab + '"]').tab('show');
+        }
+        if (typeof ccx_leads_table !== 'undefined' && $.fn.DataTable.isDataTable('.table-ccx-leads')) {
+            ccx_leads_table.ajax.reload(null, false); // refresh call-log TAT colours
+        }
+    });
+}
+
+$(document).on('submit', '#ccx-lead-modal #lead-notes', function (e) {
+    e.preventDefault();
+    var $form = $(this);
+    var leadId = $('#ccx-lead-modal input[name="leadid"]').val();
+    var $btn = $form.find('[type="submit"]').prop('disabled', true);
+
+    if ($.trim($form.find('#lead_note_description').val()) === '') {
+        alert_float('warning', 'Please write the call notes first');
+        $btn.prop('disabled', false);
+        return false;
+    }
+
+    $.post($form.attr('action'), $form.serialize())
+        .done(function () {
+            alert_float('success', 'Call log added');
+            ccx_reload_lead_modal(leadId, 'lead_notes');
+        })
+        .fail(function (xhr) {
+            alert_float('danger', xhr.responseText || 'Could not add the call log');
+            $btn.prop('disabled', false);
+        });
+    return false;
+});
+
+function ccx_delete_lead_note(wrapper, id, leadId) {
+    if (!confirm_delete()) {
+        return;
+    }
+    requestGetJSON('leads/delete_note/' + id + '/' + leadId).done(function (response) {
+        if (response.success === true || response.success == 'true') {
+            alert_float('success', 'Call log deleted');
+            ccx_reload_lead_modal(leadId, 'lead_notes');
+        }
+    }).fail(function (xhr) {
+        alert_float('danger', xhr.responseText || 'Could not delete the call log');
+    });
+}

@@ -324,6 +324,62 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
 .ccx-status-filter-item.ccx-tat-filter { color: var(--ccx-tat-overdue); }
 .ccx-status-filter-item.ccx-tat-filter i { font-size: 11px; }
 
+/* ---------- Lead pop-up: description as Q&A ---------- */
+.ccx-desc { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+
+.ccx-desc-qa { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.ccx-qa {
+    border: 1px solid #e5e7eb;
+    border-left: 3px solid #2563eb;
+    border-radius: 8px;
+    padding: 9px 12px;
+    background: #f8fafc;
+}
+.ccx-qa-q { font-size: 12px; color: #64748b; line-height: 1.4; display: flex; gap: 6px; align-items: baseline; }
+.ccx-qa-n {
+    flex: none;
+    font-size: 10px;
+    font-weight: 700;
+    color: #2563eb;
+    background: #dbeafe;
+    border-radius: 4px;
+    padding: 0 5px;
+    line-height: 16px;
+}
+.ccx-qa-a { margin-top: 4px; font-size: 14px; font-weight: 600; color: #0f172a; word-break: break-word; }
+
+.ccx-desc-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin: 0; }
+.ccx-desc-fields dt { font-size: 12px; font-weight: 400; color: #64748b; }
+.ccx-desc-fields dd { margin: 2px 0 0; font-weight: 500; color: #0f172a; word-break: break-word; }
+
+.ccx-desc-notes p { margin: 0 0 4px; }
+
+.ccx-desc-source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px dashed #e5e7eb;
+    font-size: 12px;
+}
+.ccx-desc-source-h { color: #64748b; font-weight: 600; margin-right: 2px; }
+.ccx-desc-chip {
+    display: inline-block;
+    max-width: 100%;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 2px 10px;
+    color: #334155;
+    word-break: break-word;
+}
+.ccx-desc-chip b { color: #64748b; font-weight: 600; margin-right: 2px; }
+
+/* panels other modules add at the bottom of the pop-up (e.g. Meta Conversions) */
+.ccx-lead-modal-extras { margin-top: 8px; }
+.ccx-lead-modal-extras .table { margin-bottom: 0; }
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
     .ccx-header-container { gap:8px; }
@@ -479,6 +535,7 @@ table.table-ccx-leads tbody tr.ccx-tat-late > td:first-child    { box-shadow: in
     .kanban-column { min-width: 85vw; max-width: 85vw; margin-right: 10px; scroll-snap-align: start; }
 
     .ccx-slideover-content { width: 100%; }
+    .ccx-desc-qa { grid-template-columns: 1fr; }
     .ccx-floating-settings-btn { width: 42px; height: 42px; bottom: 14px; right: 14px; }
 }
 

@@ -150,7 +150,7 @@
                                 <div class="media-body">
                                     <?php if ($note['addedfrom'] == get_staff_user_id() || is_admin()) { ?>
                                         <a href="#" class="pull-right text-muted"
-                                            onclick="delete_lead_note(this,<?= e($note['id']); ?>, <?= e($lead->id); ?>);return false;">
+                                            onclick="ccx_delete_lead_note(this,<?= e($note['id']); ?>, <?= e($lead->id); ?>);return false;">
                                             <i class="fa-regular fa-trash-can"></i>
                                         </a>
 
@@ -342,5 +342,14 @@
             </div>
         </div>
     </div>
+    <?php
+    // Panels other modules add here (e.g. Meta Conversions) are often floated
+    // col-md-12 blocks. Keep them inside the modal body, in a row that clears
+    // its floats, or they spill out under the white pop-up.
+    ob_start();
+    hooks()->do_action('lead_modal_profile_bottom', (isset($lead) ? $lead->id : ''));
+    $ccx_modal_extras = trim(ob_get_clean());
+    if ($ccx_modal_extras !== '') { ?>
+        <div class="row ccx-lead-modal-extras clearfix"><?= $ccx_modal_extras; ?></div>
+    <?php } ?>
 </div>
-<?php hooks()->do_action('lead_modal_profile_bottom', (isset($lead) ? $lead->id : '')); ?>
