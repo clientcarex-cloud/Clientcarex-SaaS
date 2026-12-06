@@ -1,8 +1,23 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <?php $mcx_edit = meta_capi_can('edit'); ?>
+<?php $mcx_latest = count($events) ? $events[0] : null; ?>
 <div class="col-md-12 mcx-lead-panel" data-lead="<?= (int) $lead_id; ?>">
     <hr class="hr-panel-separator" />
-    <h4 class="tw-font-semibold tw-text-base tw-mb-2"><i class="fa-brands fa-meta"></i> Meta Conversions</h4>
+    <button type="button" class="mcx-lp-toggle" aria-expanded="false" title="Show / hide Meta Conversions">
+        <span class="mcx-lp-title"><i class="fa-brands fa-meta"></i> Meta Conversions</span>
+        <span class="mcx-lp-summary">
+            <?php if ($mcx_latest) { ?>
+                <span class="mcx-lp-latest"><?= html_escape($mcx_latest->event_name); ?></span>
+                <?= meta_capi_status_badge($mcx_latest->status); ?>
+                <span class="text-muted"><?= count($events); ?> event<?= count($events) === 1 ? '' : 's'; ?></span>
+            <?php } else { ?>
+                <span class="text-muted">No events yet</span>
+            <?php } ?>
+        </span>
+        <i class="fa-solid fa-chevron-down mcx-lp-chevron"></i>
+    </button>
+
+    <div class="mcx-lp-body">
 
     <?php if ($meta && ($meta->campaign_name || $meta->form_name || $meta->ad_name)) { ?>
         <p class="text-muted tw-text-sm tw-mb-2">
@@ -36,6 +51,7 @@
     <?php } else { ?>
         <p class="text-muted tw-text-sm tw-mt-2">No events reported for this lead yet.</p>
     <?php } ?>
+    </div>
 </div>
 <script>
 (function ($) {
@@ -53,5 +69,10 @@
         post(this, { meta_lead_id: $(this).closest('.mcx-lead-panel').find('.mcx-lp-id').val() });
     });
     $(document).on('click', '.mcx-lp-send', function () { post(this); });
+    // Collapsed by default; the header toggles the details
+    $(document).on('click', '.mcx-lp-toggle', function () {
+        var $p = $(this).closest('.mcx-lead-panel').toggleClass('is-open');
+        $(this).attr('aria-expanded', $p.hasClass('is-open') ? 'true' : 'false');
+    });
 })(window.jQuery);
 </script>

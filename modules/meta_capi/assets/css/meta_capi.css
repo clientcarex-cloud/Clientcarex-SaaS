@@ -306,6 +306,21 @@
 .mcx-wrap .mcx-pager { display: flex; gap: 8px; margin-top: 12px; }
 .mcx-wrap code { font-size: 12px; }
 
+/* lead pop-up panel: collapsed to one line until the header is clicked */
+.mcx-lead-panel .mcx-lp-toggle {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 6px 0; margin: 0 0 4px; background: none; border: 0; text-align: left; cursor: pointer;
+}
+.mcx-lead-panel .mcx-lp-title { font-weight: 600; font-size: 14px; color: #111827; white-space: nowrap; }
+.mcx-lead-panel .mcx-lp-summary { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; min-width: 0; }
+.mcx-lead-panel .mcx-lp-latest { color: #374151; font-weight: 500; }
+.mcx-lead-panel .mcx-lp-chevron { margin-left: auto; font-size: 11px; color: #9ca3af; transition: transform .15s ease; }
+.mcx-lead-panel .mcx-lp-toggle:hover .mcx-lp-chevron { color: #374151; }
+.mcx-lead-panel .mcx-lp-body { display: none; }
+.mcx-lead-panel.is-open .mcx-lp-body { display: block; }
+.mcx-lead-panel.is-open .mcx-lp-chevron { transform: rotate(180deg); }
+.mcx-lead-panel.is-open .mcx-lp-summary { display: none; }
+
 .mcx-lead-panel .mcx-lp-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .mcx-lead-panel .mcx-lp-row label { margin: 0 6px 0 0; }
 .mcx-lead-panel .mcx-lp-id { width: 200px; display: inline-block; }
