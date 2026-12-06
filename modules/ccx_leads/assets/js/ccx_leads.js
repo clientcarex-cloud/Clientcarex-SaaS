@@ -202,11 +202,16 @@ $(function () {
  */
 function ccx_lead_change_status(leadId, statusId, el) {
     var inProfile = $(el).closest('#ccx-lead-modal').length > 0;
-    $.post(admin_url + 'ccx_leads/update_status', {
+    var payload = {
         lead_id: leadId,
         status: statusId,
         context: inProfile ? 'profile' : 'table'
-    }).done(function (res) {
+    };
+    // The CRM rejects POSTs without the CSRF token (empty 200 reply).
+    if (typeof csrfData !== 'undefined' && csrfData.token_name) {
+        payload[csrfData.token_name] = csrfData.hash;
+    }
+    $.post(admin_url + 'ccx_leads/update_status', payload).done(function (res) {
         try { res = typeof res === 'string' ? JSON.parse(res) : res; } catch (e) { res = {}; }
         if (!res.success) {
             alert_float('danger', res.message || 'Could not change status.');
